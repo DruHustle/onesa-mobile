@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "repository": "DruHustle/onesa-mobile",
+  "mobilePath": "onesa-mobile-frontend/mobile",
+  "framework": "expo",
+  "appId": "eu.onesa.mobile.preview",
+  "scheme": "OnesaMobilePreview",
+  "xcodeKind": "workspace",
+  "xcodeContainer": "ios/OnesaMobilePreview.xcworkspace",
+  "generatedNative": false,
+  "requiredChecks": [
+    "Mobile API types and HTTP contracts",
+    "Mobile public, customer and staff web",
+    "Android debug compile (no release signing)",
+    "iOS simulator compile (unsigned)",
+    "Native app types and JS bundles",
+    "Container restart and encrypted recovery",
+    "Synthetic customer and hardware browser journeys"
+  ]
+}
