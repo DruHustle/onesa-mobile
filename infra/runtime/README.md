@@ -159,7 +159,21 @@ source /path/to/mobile-runtime-images.env
 set +a
 ```
 
-`compose.production.yaml` is an overlay to review and qualify, not evidence of a hosted production service. It switches to a separate `mobile-production-data` volume and requires:
+The production overlay defaults to Compose project `onesa-mobile-production`, a
+loopback gateway on port `8081`, and private subnet `172.31.249.0/28`. Set
+`MOBILE_PRODUCTION_PORT` when the approved TLS ingress uses another loopback port.
+Set `MOBILE_PRODUCTION_SUBNET`, `MOBILE_PRODUCTION_PROXY_IP` and
+`MOBILE_PRODUCTION_API_IP` together if the subnet overlaps an existing network.
+The API trusts the single IP assigned to the gateway. Explicit values under the
+previous `MOBILE_LAB_*` names remain supported when their production override is
+unset.
+
+For an existing deployment, pass its recorded project name with `-p` and retain
+its assigned port and subnet. Check that the merged configuration selects the
+existing volume before updating containers. A new project name selects a
+different project-scoped volume.
+
+The overlay uses a separate `mobile-production-data` volume and requires:
 
 - `MOBILE_PUBLIC_ORIGIN`: approved HTTPS origin.
 - `MOBILE_ONESA_ISSUER=https://auth.onesa.eu/` for the managed Onesa client, including its trailing slash.
