@@ -123,6 +123,11 @@ pass strict signature and bundle validation. React Native ARM64 libraries must m
 16 KB load alignment. CI-only Gradle limits are 4 GiB and two workers; normal project
 settings are unchanged.
 
+Android qualification, the standalone preview APK, and unsigned store packaging
+use the same checksum-pinned Foojay bootstrap for the React Native Gradle build.
+Store packaging finishes and the source guard rechecks the prepared checkout before
+signing credentials are provided.
+
 For Capacitor, both the AAB and exported IPA must contain the existing app ID,
 the pinned customer API origin, a nonempty bundled index and every JavaScript
 entry that index references. Missing or stale assets, a different origin and a
