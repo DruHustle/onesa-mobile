@@ -24,14 +24,25 @@ def locate(label):
     return None
 
 
+def scroll_gesture():
+    sizes = dict(re.findall(r"^(Physical|Override) size: (\d+x\d+)$", adb("shell", "wm", "size"), re.MULTILINE))
+    active_size = sizes.get("Override", sizes.get("Physical"))
+    if active_size is None:
+        raise RuntimeError("Android did not report the active display size")
+    width, height = (int(value) for value in active_size.split("x"))
+    center = str(width // 2)
+    return center, str(height * 4 // 5), center, str(height // 3)
+
+
 def visible(label, allow_scroll=False):
+    gesture = scroll_gesture() if allow_scroll else None
     end = time.monotonic() + 55
     while time.monotonic() < end:
         point = locate(label)
         if point is not None:
             return point
-        if allow_scroll:
-            adb("shell", "input", "swipe", "480", "1180", "480", "440", "360")
+        if gesture is not None:
+            adb("shell", "input", "swipe", *gesture, "360")
         time.sleep(1)
     raise RuntimeError("The installed app never displayed " + label)
 
