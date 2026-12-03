@@ -28,7 +28,56 @@ test('restore cannot use a different selected mode and help does not require dat
 });
 
 const compose = spawnSync('docker', ['compose', 'version'], {encoding: 'utf8', timeout: 5000});
-test('actual Compose merge binds the explicitly selected existing volume and refuses missing selection', {skip: compose.status !== 0 ? 'Docker Compose is unavailable; hosted runtime CI executes this configuration test.' : false}, () => {
+const composeSkip = compose.status !== 0 ? 'Docker Compose is unavailable; hosted runtime CI executes this configuration test.' : false;
+
+test('production Compose isolates the default project, volume, port and proxy network from the lab', {skip: composeSkip}, () => {
+  const root = fileURLToPath(new URL('../../', import.meta.url));
+  const syntheticCredentialPath = fileURLToPath(import.meta.url);
+  const env = {...process.env,
+    MOBILE_API_IMAGE: 'sha256:' + 'a'.repeat(64), MOBILE_GATEWAY_IMAGE: 'sha256:' + 'b'.repeat(64),
+    MOBILE_PUBLIC_ORIGIN: 'https://mobile.example.test', MOBILE_ONESA_ISSUER: 'https://auth.onesa.eu/',
+    MOBILE_ONESA_API_AUDIENCE: 'https://api.mobile.onesa.eu', MOBILE_ONESA_CLIENT_ID: 'synthetic-client-reference',
+    MOBILE_ONESA_SECRET_FILE: syntheticCredentialPath, MOBILE_AUTH_KEY_FILE: syntheticCredentialPath};
+  for (const key of Object.keys(env)) {
+    if (key === 'COMPOSE_PROJECT_NAME' || key.startsWith('MOBILE_LAB_') || key.startsWith('MOBILE_PRODUCTION_')) delete env[key];
+  }
+
+  function config(production, overrides = {}, projectName = []) {
+    const args = ['compose', '--env-file', '/dev/null', ...projectName, '-f', 'infra/runtime/compose.lab.yaml',
+      ...(production ? ['-f', 'infra/runtime/compose.production.yaml'] : []), 'config', '--format', 'json'];
+    const result = spawnSync('docker', args, {cwd: root, env: {...env, ...overrides}, encoding: 'utf8', timeout: 10000});
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  }
+
+  const lab = config(false);
+  const production = config(true);
+  assert.equal(lab.name, 'onesa-mobile-lab');
+  assert.equal(production.name, 'onesa-mobile-production');
+  assert.equal(production.volumes['mobile-production-data'].name, 'onesa-mobile-production_mobile-production-data');
+  assert.deepEqual(production.networks.private.ipam.config.map(entry => entry.subnet), ['172.31.249.0/28']);
+  assert.deepEqual(production.services.web.ports.map(port => [port.host_ip, port.published, port.target]), [['127.0.0.1', '8081', 8080]]);
+  assert.equal(production.services.api.ports, undefined);
+  assert.equal(production.services.api.networks.private.ipv4_address, '172.31.249.3');
+  assert.equal(production.services.web.networks.private.ipv4_address, '172.31.249.2');
+  assert.equal(production.services.api.environment.TRUST_PROXY_IPS, '172.31.249.2');
+
+  const legacyProduction = config(true, {
+    MOBILE_LAB_PORT: '8087', MOBILE_LAB_SUBNET: '172.30.57.0/28',
+    MOBILE_LAB_PROXY_IP: '172.30.57.2', MOBILE_LAB_API_IP: '172.30.57.3',
+  }, ['-p', 'existing-mobile']);
+  assert.equal(legacyProduction.name, 'existing-mobile');
+  assert.equal(legacyProduction.volumes['mobile-production-data'].name, 'existing-mobile_mobile-production-data');
+  assert.deepEqual(legacyProduction.networks.private.ipam.config.map(entry => entry.subnet), ['172.30.57.0/28']);
+  assert.deepEqual(legacyProduction.services.web.ports.map(port => port.published), ['8087']);
+  assert.equal(legacyProduction.services.api.networks.private.ipv4_address, '172.30.57.3');
+  assert.equal(legacyProduction.services.api.environment.TRUST_PROXY_IPS, '172.30.57.2');
+
+  const overridden = config(true, {MOBILE_LAB_PORT: '8087', MOBILE_PRODUCTION_PORT: '8088'});
+  assert.deepEqual(overridden.services.web.ports.map(port => port.published), ['8088']);
+});
+
+test('actual Compose merge binds the explicitly selected existing volume and refuses missing selection', {skip: composeSkip}, () => {
   const root = fileURLToPath(new URL('../../', import.meta.url)), dir = mkdtempSync(join(tmpdir(), 'onesa-recovery-config-'));
   try {
     const keyPath = join(dir, 'synthetic.key');
