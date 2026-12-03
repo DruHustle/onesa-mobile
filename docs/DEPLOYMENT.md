@@ -60,6 +60,10 @@ Security headers restrict scripts and connections to the same origin, prohibit f
 
 A launch preference is associated with the signed-in account. Customers can revise it and the team can review its current state. It collects no phone number, identity document or payment details. It carries no promise of a place in a queue, contact or connectivity.
 
+## Anonymous gateway connection check
+
+Before setting the production rewrite, run `node scripts/check-hosted-gateway.mjs https://<approved-gateway-host>.onesa.eu` against the dedicated HTTPS gateway; substitute the actual approved hostname. After an authorized Vercel release, run `node scripts/check-hosted-gateway.mjs` against `https://mobile.onesa.eu`. The check exits nonzero while the hold is active or anonymous health, prelaunch capability, session, or staff-access checks fail. It does not sign in, submit forms, accept redirects, print response bodies, or test real customers. Follow it with the approved customer/staff web and native acceptance before inviting users.
+
 ## Website verification
 
 Run `npm test` and `npm run build` from the web package. The deployment tests exercise the real holding handler and check the configured route/cache boundaries. These local checks do not substitute for Vercel's deployed router. For a holding deployment, verify the exact deployed source, HTTPS certificate, public/custom-domain visibility, direct SPA paths, asset MIME types, security headers, and JSON 503 responses for both GET and POST under `/api`. Verify health also returns 503 and no session cookie is issued. Preserve the prior deployment for ordinary website rollback.
