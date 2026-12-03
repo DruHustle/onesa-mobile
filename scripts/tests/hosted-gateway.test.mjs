@@ -22,6 +22,7 @@ assert.ok((await inspectMobileGateway(origin,request)).every(x=>x.pass));
 await assert.rejects(inspectMobileGateway('https://user@mobile.onesa.eu',request),/origin/);
 await assert.rejects(inspectMobileGateway('http://mobile.onesa.eu',request),/origin/);
 await assert.rejects(inspectMobileGateway('https://mobile.onesa.eu/alt',request),/origin/);
+await assert.rejects(inspectMobileGateway('https://mobile.onesa.eu:8443',request),/origin/);
 mode='hold'; assert.ok((await inspectMobileGateway(origin,request)).every(x=>!x.pass&&x.reason==='BACKEND_NOT_CONNECTED'));
 mode='cookie'; assert.equal((await inspectMobileGateway(origin,request))[2].pass,false);
 mode='redirect'; assert.equal((await inspectMobileGateway(origin,request))[2].pass,false);

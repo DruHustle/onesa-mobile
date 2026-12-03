@@ -6,7 +6,7 @@ const defaultOrigin = 'https://mobile.onesa.eu';
 function validatedOrigin(value) {
   let url;
   try { url = new URL(value); } catch { throw new Error('Provide an HTTPS Onesa Mobile origin.'); }
-  if (url.protocol !== 'https:' || !url.hostname.endsWith('.onesa.eu') ||
+  if (url.protocol !== 'https:' || url.port || !url.hostname.endsWith('.onesa.eu') ||
       ![url.origin, url.origin + '/'].includes(value)) {
     throw new Error('Provide only an HTTPS .onesa.eu origin, with no port, path, credentials or query.');
   }
