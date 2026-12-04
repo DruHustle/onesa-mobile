@@ -191,6 +191,37 @@ Existing legacy Portal installations can keep their approved issuer ending in `/
 
 An approved TLS ingress must terminate HTTPS, enforce host routing and set transport-security policy before forwarding to the loopback web port. If another proxy is introduced, qualify its real-client-IP handling and update exact proxy trust accordingly; the gateway currently records its direct peer as the client. Do not trust an incoming public forwarding header. The production network permits egress for the identity provider; host-level egress controls, monitoring and alerting must be explicitly deployed.
 
+### First install on Oracle
+
+Record the approved HTTPS gateway hostname and its assigned loopback port before building. Reserve the port with the ingress operator. If the default is occupied, set `MOBILE_PRODUCTION_PORT` to the assigned free port and route the dedicated TLS vhost to that exact binding. Keep the existing listener and its vhost in service. The OAuth audience identifies the Mobile resource. Gateway hostname assignment is a separate ingress decision.
+
+Have the identity owner register the confidential Mobile client, audience and exact callback documented above. Confirm the Mobile customer and staff grants with the identity owner. Store the client secret and a separate Mobile authentication encryption key in protected files readable by UID 1000 only. Supply the approved values and file paths through the operator's production environment. Pass the reviewed source revision to the image build and load the protected inputs when starting the containers.
+
+Run the preflight on the target Linux host with Node.js 24 and its local Docker daemon, using the same environment for preflight, build and Compose. This check is for a new `onesa-mobile-production` project. An existing installation uses the recorded volume and recovery procedure above.
+
+```bash
+node scripts/preflight-production-runtime.mjs
+bash scripts/build-production-runtime.sh "$(git rev-parse HEAD)" /path/to/mobile-runtime-images.env
+set -a
+source /path/to/mobile-runtime-images.env
+set +a
+docker compose --env-file /dev/null -p onesa-mobile-production \
+  -f infra/runtime/compose.lab.yaml -f infra/runtime/compose.production.yaml config --quiet
+```
+
+Preflight checks the actual TCP listeners, Docker port mappings and Docker subnets. It refuses to overwrite an existing project or data volume and validates protected inputs without printing them. Recheck the binding just before the first start. The ingress operator owns the port reservation and vhost, and the identity owner verifies the client and resource registration.
+
+Start the qualified images after the assigned ingress, protected client and storage custody are verified:
+
+```bash
+node scripts/preflight-production-runtime.mjs
+docker compose --env-file /dev/null -p onesa-mobile-production \
+  -f infra/runtime/compose.lab.yaml -f infra/runtime/compose.production.yaml \
+  up -d --no-build --pull never --wait --wait-timeout 120
+```
+
+Test the dedicated gateway anonymously with `node scripts/check-hosted-gateway.mjs` as described in the [deployment guide](../../docs/DEPLOYMENT.md), then install the production Vercel rewrite to the verified gateway. Complete the approved customer and staff sign-in flows against the custom domain before enabling invitations or distributing internal mobile builds.
+
 This is a single-instance SQLite architecture. Do not scale API replicas against the same file, place the database on an unqualified network filesystem, or describe this Compose stack as highly available. A database/process or host failure can stop the control plane. Node.js 24.22.1 documents `node:sqlite` as a release-candidate API; pin and requalify the runtime. Before a customer production launch, commission the approved durable database architecture, load tests, operational monitoring, recovery exercises and provider integrations.
 
 Node image versions are fixed; the official NGINX stable image tag can move when upstream publishes fixes. Record and pin reviewed image digests for each hosted release, together with source revision and test receipts. These files do not claim an unrun image has been qualified.
