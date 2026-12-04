@@ -7,7 +7,7 @@ const source = readFileSync(new URL('../src/workspace/WorkspaceApp.tsx', import.
 test('an identity outage never sends a customer to Company Portal administration', () => {
   assert.doesNotMatch(source, /https:\/\/portal\.onesa\.eu\/admin/);
   assert.match(source, /function IdentityUnavailableMessage\(\)/);
-  assert.match(source, /Onesa sign-in is temporarily unavailable/);
+  assert.match(source, /Sign-in is temporarily unavailable/);
   assert.match(source, /!session\.ssoAvailable&&<Info[^>]*>[^<]*<IdentityUnavailableMessage\/>/);
 });
 

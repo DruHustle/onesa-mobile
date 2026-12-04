@@ -448,16 +448,36 @@ try {
 
   for(const [surface,path,section] of [['customer','/account/','help'],['staff','/internal/','audit']]){
     const journey=await context('en-GB'),view=await journey.newPage();
-    await view.route('**/api/v1/session',route=>route.fulfill({json:{authenticated:false,authMode:'onesa',mode:'lab',ssoAvailable:true}}));
+    await journey.route('**/api/v1/session',route=>route.fulfill({json:{authenticated:false,authMode:'onesa',mode:'lab',ssoAvailable:true}}));
     await view.route('https://account.onesa.eu/**',route=>route.fulfill({contentType:'text/html',body:'<a href="'+origin+'/account/?registration=complete">Back to Mobile</a>'}));
-    await view.route('**/api/v1/auth/onesa/start?**',route=>route.fulfill({contentType:'text/html',body:'<h1>Mobile sign-in</h1>'}));
+    await journey.route('**/api/v1/auth/onesa/start?**',route=>route.fulfill({contentType:'text/html',body:'<h1>Mobile sign-in</h1>'}));
     await view.goto(origin+path+'#'+section);
-    await view.getByRole('link',{name:surface==='staff'?'Request administrator access':'Create an Onesa account',exact:true}).click();
-    await view.getByRole('link',{name:'Back to Mobile'}).click();
-    await view.getByRole('heading',{name:'Mobile sign-in'}).waitFor();
-    assert.equal(view.url(),origin+'/api/v1/auth/onesa/start?surface='+surface+'&section='+section);
+    const registration=view.getByRole('link',{name:surface==='staff'?'Request administrator access':'Sign up',exact:true});
+    assert.equal(await registration.getAttribute('href'),`https://account.onesa.eu/register?audience=${surface==='staff'?'admin':'user'}&product=mobile&platform=web`);
+    await registration.click();
+    const back=view.getByRole('link',{name:'Back to Mobile'});
+    const returned=surface==='customer'?await journey.newPage():view;
+    if (returned===view) await back.click();
+    else await returned.goto(await back.getAttribute('href'));
+    await returned.getByRole('heading',{name:'Mobile sign-in'}).waitFor();
+    assert.equal(returned.url(),origin+'/api/v1/auth/onesa/start?surface='+surface+'&section='+section);
+    if (surface==='customer') {
+      await returned.goto(origin+'/account/?registration=complete');
+      await returned.waitForURL(origin+'/account/');
+      assert.equal(await returned.evaluate(()=>localStorage.getItem('onesa.mobile.registration')),null);
+    }
     await journey.close();
   }
+
+  const directSignup = await context('en-GB');
+  await directSignup.route('**/api/v1/session',route=>route.fulfill({json:{authenticated:false,authMode:'onesa',mode:'production',ssoAvailable:true,signupAvailable:true}}));
+  const directPage = await directSignup.newPage();
+  await directPage.goto(origin+'/account/#help');
+  assert.equal(await directPage.getByRole('link',{name:'Sign up',exact:true}).getAttribute('href'), '/api/v1/auth/onesa/start?surface=customer&section=help&signup=1');
+  await directPage.goto(origin+'/internal/#audit');
+  assert.equal(await directPage.getByRole('link',{name:'Request administrator access',exact:true}).getAttribute('href'), 'https://account.onesa.eu/register?audience=admin&product=mobile&platform=web');
+  assert.equal(await directPage.getByRole('link',{name:'Sign up',exact:true}).count(), 0);
+  await directSignup.close();
 
   // An outage can be the first screen in either workspace. Keep its name inside main
   // and reachable with the same keyboard path after the API becomes available.
@@ -474,9 +494,9 @@ try {
     const main = outagePage.getByRole('main');
     await main.getByRole('heading', {name:heading, level:1, exact:true}).waitFor();
     await main.getByRole('alert').getByText('Synthetic temporary outage', {exact:true}).waitFor();
-    await main.getByText('Onesa sign-in is temporarily unavailable. Retry the connection when it is restored.', {exact:true}).waitFor();
+    await main.getByText('Sign-in is temporarily unavailable. Retry the connection when it is restored.', {exact:true}).waitFor();
     assert.equal(await main.getByRole('link', {name:'Sign in to Company Portal', exact:true}).count(), 0);
-    assert.equal(await main.getByRole('link', {name:/Create an Onesa account|Request administrator access/}).count(), 0);
+    assert.equal(await main.getByRole('link', {name:/Sign up|Request administrator access/}).count(), 0);
     const signIn = main.getByRole('form', {name:surface+' sign-in', exact:true});
     assert.equal(await signIn.count(), 0);
     await assertLayout(outagePage, surface.toLowerCase()+'-outage-'+locale);
