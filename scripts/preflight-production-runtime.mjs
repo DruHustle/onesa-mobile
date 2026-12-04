@@ -47,6 +47,11 @@ export function listeningPorts(tables) {
   }));
 }
 
+export function publishedTcpPorts(containers) {
+  return containers.flatMap(ports => Object.entries(ports ?? {}).flatMap(([protocol, mappings]) =>
+    protocol.endsWith('/tcp') ? (mappings ?? []).map(mapping => Number(mapping.HostPort)) : []));
+}
+
 export function verifyVacantBinding(binding, { hostPorts, publishedPorts, dockerSubnets }) {
   if (hostPorts.includes(binding.port) || publishedPorts.includes(binding.port)) {
     throw new Error(`TCP port ${binding.port} is occupied. Assign an approved vacant MOBILE_PRODUCTION_PORT before building.`);
@@ -107,8 +112,7 @@ function run(env) {
   }).map(path => readFileSync(path, 'utf8')));
   const containers = lines(docker(['ps', '-q', '--no-trunc']));
   const portMaps = inspected(containers, ['container', 'inspect', '--format', '{{json .NetworkSettings.Ports}}']);
-  const publishedPorts = portMaps.flatMap(ports => Object.values(ports ?? {}).flatMap(mappings =>
-    (mappings ?? []).map(mapping => Number(mapping.HostPort))));
+  const publishedPorts = publishedTcpPorts(portMaps);
   const networkIds = lines(docker(['network', 'ls', '-q', '--no-trunc']));
   const dockerSubnets = inspected(networkIds, ['network', 'inspect', '--format', '{{json .IPAM.Config}}'])
     .flatMap(config => (config ?? []).flatMap(entry => entry.Subnet ? [entry.Subnet] : []));

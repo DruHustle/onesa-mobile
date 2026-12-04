@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { listeningPorts, productionBinding, verifyVacantBinding } from '../preflight-production-runtime.mjs';
+import { listeningPorts, productionBinding, publishedTcpPorts, verifyVacantBinding } from '../preflight-production-runtime.mjs';
 
 const emptyInventory = { hostPorts: [], publishedPorts: [], dockerSubnets: [] };
 
@@ -18,7 +18,9 @@ test('first install refuses the occupied default loopback port and accepts an av
   assert.throws(() => verifyVacantBinding(productionBinding({}), { ...emptyInventory, hostPorts }), /TCP port 8081 is occupied/);
   const approved = productionBinding({ MOBILE_PRODUCTION_PORT: '8084', MOBILE_LAB_PORT: '8081' });
   assert.doesNotThrow(() => verifyVacantBinding(approved, { ...emptyInventory, hostPorts }));
-  assert.throws(() => verifyVacantBinding(approved, { ...emptyInventory, publishedPorts: [8084] }), /TCP port 8084 is occupied/);
+  const publishedPorts = publishedTcpPorts([{ '8080/tcp': [{ HostPort: '8084' }], '53/udp': [{ HostPort: '8053' }], '8443/tcp': null }]);
+  assert.deepEqual(publishedPorts, [8084]);
+  assert.throws(() => verifyVacantBinding(approved, { ...emptyInventory, publishedPorts }), /TCP port 8084 is occupied/);
 });
 
 test('preflight recognizes an actual Linux loopback listener', { skip: process.platform !== 'linux' }, async t => {
