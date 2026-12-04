@@ -46,21 +46,29 @@ const staffSections: Section[] = [
   {key:'audit',label:'Audit trail',description:'Recorded actions and audit-chain consistency.',permission:'audit.read'},
 ];
 const registrationKey = 'onesa.mobile.registration';
+const registrationLifetime = 30 * 60 * 1000;
 function registrationSection(surface:Surface, section:string) {
   return (surface === 'staff' ? staffSections : customerSections).some(item => item.key === section) ? section : 'home';
 }
 function rememberRegistration(surface:Surface) {
-  try { sessionStorage.setItem(registrationKey, JSON.stringify({surface,section:registrationSection(surface,location.hash.slice(1))})); } catch {}
+  const receipt = JSON.stringify({surface, section:registrationSection(surface,location.hash.slice(1)), expires:Date.now()+registrationLifetime});
+  if (surface === 'customer') {
+    // The verification email can return through another tab on this browser.
+    try { localStorage.setItem(registrationKey, receipt); return; } catch {}
+  }
+  try { sessionStorage.setItem(registrationKey, receipt); } catch {}
 }
-function registrationReturned() {
-  if (location.pathname !== '/account/' || location.search !== '?registration=complete') return null;
+function takeRegistration(storage: 'sessionStorage' | 'localStorage') {
   try {
-    const raw=sessionStorage.getItem(registrationKey);
-    sessionStorage.removeItem(registrationKey);
+    const raw=window[storage].getItem(registrationKey);
+    window[storage].removeItem(registrationKey);
     if (!raw) return null;
     const value=JSON.parse(raw);
-    if(value.surface!=='staff' && value.surface!=='customer') return null;
-    return {surface:value.surface as Surface,section:registrationSection(value.surface,value.section)};
+    if (value.surface !== 'customer' && (value.surface !== 'staff' || storage === 'localStorage')) return null;
+    const legacy = storage === 'sessionStorage' && value.expires === undefined;
+    const now = Date.now();
+    if (!legacy && (!Number.isSafeInteger(value.expires) || value.expires < now || value.expires > now+registrationLifetime)) return null;
+    return {surface:value.surface as Surface, section:registrationSection(value.surface,value.section)};
   } catch { return null; }
 }
 const roleNames = ['admin','operations','support','finance','agent','auditor','customer'];
@@ -88,9 +96,12 @@ export default function WorkspaceApp({surface}:{surface:Surface}) {
   const operationScope=useRef(createSessionOperationScope());
 
   useEffect(()=>{
-    if(refreshing)return;
-    const returned=registrationReturned();
-    if(!returned)return;
+    if(refreshing || location.pathname !== '/account/' || location.search !== '?registration=complete')return;
+    const returned=takeRegistration('sessionStorage') ?? takeRegistration('localStorage');
+    if(!returned){
+      history.replaceState(null,'',location.pathname+location.hash);
+      return;
+    }
     const {surface:origin,section:screen}=returned;
     const local=(origin==='staff'?'/internal/':'/account/')+'#'+screen;
     if(session?.ssoAvailable && !session.authenticated){
@@ -330,11 +341,11 @@ export default function WorkspaceApp({surface}:{surface:Surface}) {
 function Loading({label}:{label:string}) {return <div className="mw-loading" role="status"><span className="mw-loading-dot" aria-hidden="true"/><p>{label}</p></div>;}
 function RegistrationLink({surface}:{surface:Surface}) {
   const audience=surface==='staff'?'admin':'user';
-  return <a onClick={()=>rememberRegistration(surface)} href={'https://account.onesa.eu/register?audience='+audience+'&product=mobile&platform=web'}>{surface==='staff'?'Request administrator access':'Create an Onesa account'}</a>;
+  return <a onClick={()=>rememberRegistration(surface)} href={'https://account.onesa.eu/register?audience='+audience+'&product=mobile&platform=web'}>{surface==='staff'?'Request administrator access':'Sign up'}</a>;
 }
 function IdentityUnavailableMessage() {
   return <span className="mw-secondary" role="status">
-    Onesa sign-in is temporarily unavailable. Retry the connection when it is restored.
+    Sign-in is temporarily unavailable. Retry the connection when it is restored.
   </span>;
 }
 
@@ -344,6 +355,8 @@ function SignIn({session,surface,section,busy,login}:{session:Session;surface:Su
   const startQuery=new URLSearchParams({surface});
   const destinations=surface==='staff'?staffSections:customerSections;
   if(section!=='home' && destinations.some(item=>item.key===section)) startQuery.set('section',section);
+  const signupQuery = new URLSearchParams(startQuery);
+  signupQuery.set('signup','1');
   useEffect(()=>{if(error)errorTarget.current?.focus();},[error]);
   async function submit(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();if(busy||sending)return;
@@ -352,8 +365,10 @@ function SignIn({session,surface,section,busy,login}:{session:Session;surface:Su
     catch(error){setError(errorMessage(error));}finally{setSending(false);}
   }
   return <div className="mw-sign-in"><section className="mw-sign-in-intro"><p className="mw-eyebrow">{surface==='staff'?'Onesa Mobile Operations':'My Onesa Mobile'}</p><h1>{surface==='staff'?'The work behind your network.':'Your next step, clearly.'}</h1><p>{surface==='staff'?'Manage the physical bench, review evidence and support pilot participants.':'Manage your launch preference, ask for help and find your account records.'}</p><div className="mw-sign-in-boundary"><strong>Prelaunch workspace</strong><span>No mobile line or satellite entitlement is activated by signing in.</span></div></section>
-    <Panel title={surface==='staff'?'Staff sign-in':'Customer sign-in'} hint={session.authMode==='lab'?'Isolated lab accounts':'Your central Onesa account'}>
-      {session.ssoAvailable&&<div className="mw-sso"><a className="mw-button" href={`/api/v1/auth/onesa/start?${startQuery}`}>Continue with Onesa</a><p className="mw-secondary"><RegistrationLink surface={surface}/></p></div>}
+    <Panel title={surface==='staff'?'Staff sign-in':'Customer sign-in'} hint={session.authMode==='lab'?'Isolated lab accounts':undefined}>
+      {session.ssoAvailable&&<div className="mw-sso"><a className="mw-button" href={`/api/v1/auth/onesa/start?${startQuery}`}>Sign in</a><p className="mw-secondary">{surface==='customer' && session.signupAvailable===true
+        ? <a href={`/api/v1/auth/onesa/start?${signupQuery}`}>Sign up</a>
+        : <RegistrationLink surface={surface}/>}</p></div>}
       {session.authMode==='lab'?<><Info>Use the pilot credentials supplied to you. These are lab accounts; do not enter a password from another service.{surface==='staff'?' Staff access also needs an authenticator code.':''}</Info><form className="mw-form mw-login-form" aria-label={`${surface==='staff'?'Staff':'Customer'} sign-in`} onSubmit={event=>void submit(event)}><fieldset disabled={busy||sending}><legend className="mw-visually-hidden">Pilot sign-in</legend>
         <label htmlFor="mw-username"><span>Lab username</span><input id="mw-username" name="username" autoComplete="username" required maxLength={254} autoCapitalize="none" spellCheck={false}/></label>
         <label htmlFor="mw-password"><span>Lab password</span><input id="mw-password" name="password" type="password" autoComplete="current-password" required maxLength={256}/></label>

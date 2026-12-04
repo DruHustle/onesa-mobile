@@ -76,6 +76,8 @@ const configuration = (() => {
   }
 })();
 const publicApi = isPublicAccountApi(configuration.base, __DEV__);
+const usesPublicMobileAccount = configuration.base === "https://mobile.onesa.eu/api" ||
+  configuration.base === "https://mobile.onesa.eu";
 const unavailableProductionAccount = "The customer account service is unavailable. Retry the connection later.";
 // This queue must outlive MobileAccount: preview navigation unmounts that component.
 const privateStorage = new SessionStorage({
@@ -222,7 +224,7 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
     registrationBrowser.current = opening;
     try {
       if(platform==='web'){await Linking.openURL(url);return;}
-      await SecureStore.setItemAsync("onesa.mobile.registration",JSON.stringify({tab,expires:Date.now()+30*60*1000}));
+      await SecureStore.setItemAsync("onesa.mobile.registration",JSON.stringify({audience,tab,expires:Date.now()+30*60*1000}));
       const result=await WebBrowser.openAuthSessionAsync(url,registrationReturn);
       if (result.type === "success" && result.url === registrationReturn) opening.returned = true;
     } catch {
@@ -231,10 +233,6 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
       registrationBrowser.current = null;
       if (opening.returned) setReturnedFromRegistration(true);
     }
-  }
-  function openPortal() {
-    const url = "https://portal.onesa.eu/admin";
-    void Linking.openURL(url).catch(() => setNotice("Open " + url + " in your browser."));
   }
   const resetPrivateState = useCallback(() => {
     accountReads.invalidate();
@@ -749,11 +747,16 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
       const value=JSON.parse(raw);
       if(!active)return;
       await SecureStore.deleteItemAsync("onesa.mobile.registration");
-      if(!active || !tabs.includes(value.tab) || !Number.isFinite(value.expires) || value.expires<Date.now())return;
+      if(!active || !tabs.includes(value.tab) || !Number.isSafeInteger(value.expires) || value.expires<Date.now())return;
       setReturnedFromRegistration(false);
       setTab(value.tab);
+      if (value.audience === "admin") {
+        setNotice("Administrator requests require approval. You can continue using the app.");
+        return;
+      }
+      if (value.audience !== undefined && value.audience !== "user") return;
       if(storageKey && authMode==='onesa' && ssoAvailable && !credential)void signInOnesa(value.tab);
-    }).catch(()=>{if(active)setNotice('Return to your account and choose Sign in with Onesa.');});
+    }).catch(()=>{if(active)setNotice('Return to your account and choose Sign in.');});
     return ()=>{active=false;};
   },[returnedFromRegistration,loading,storageKey,authMode,ssoAvailable,credential]);
   // Sign-out must be able to cancel an in-flight private operation.
@@ -1087,26 +1090,20 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
                     onPress={() => signInOnesa()}
                     disabled={busy || cleanupRequired || !ssoAvailable}
                   >
-                    Continue with Onesa
+                    Sign in
                   </Button>
                   <Text style={styles.small}>
                     Registration, password recovery and account verification
-                    take place in the shared Onesa sign-in service.
+                    take place in your browser.
                   </Text>
                   {!ssoAvailable ? (
                     <Text style={styles.small}>Account sign-in is awaiting configuration.</Text>
                   ) : null}
                 </>
               )}
-              {(discoveryUnavailable || !base || (!loading && authMode !== "lab" && !ssoAvailable)) && (
-                <>
-                  <Button secondary onPress={() => openPortal()}>Sign in to Company Portal</Button>
-                </>
-              )}
               {(!base || discoveryUnavailable || (!loading && authMode !== "lab")) && (
                 <>
-                  <Button secondary onPress={()=>register("user")}>Create an Onesa account</Button>
-                  <Button secondary onPress={()=>register("admin")}>Request administrator access</Button>
+                  <Button secondary onPress={()=>register("user")}>Sign up</Button>
                 </>
               )}
               <Button
@@ -1546,6 +1543,25 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
                   <Button secondary onPress={() => void signOut()}>
                     Sign out
                   </Button>
+                  {usesPublicMobileAccount && credential.user.source === "onesa" ? (
+                    <>
+                      <Text style={styles.small}>
+                        Deleting your Onesa account affects access to your other Onesa products.
+                        Onesa Account asks you to confirm the request.
+                      </Text>
+                      <Button
+                        secondary
+                        disabled={busy}
+                        onPress={() => {
+                          void Linking.openURL("https://account.onesa.eu/account/closure").catch(() =>
+                            setNotice("Onesa Account could not open. Try again or visit account.onesa.eu/account/closure."),
+                          );
+                        }}
+                      >
+                        Delete my Onesa account
+                      </Button>
+                    </>
+                  ) : null}
                 </Card>
                 {pilot ? (
                   <>
