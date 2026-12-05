@@ -13,7 +13,7 @@ concurrency:
 jobs:
   verify:
     name: ${{ matrix.name }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-24.04"') }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -62,7 +62,7 @@ jobs:
       run: ${{ matrix.command }}
   runtime:
     name: Container restart and encrypted recovery
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-24.04"') }}
     timeout-minutes: 20
     env:
       MOBILE_CI_PROJECT: onesa-mobile-ci-${{ github.run_id }}-${{ github.run_attempt }}
@@ -117,7 +117,7 @@ jobs:
       run: docker compose -p "$MOBILE_CI_PROJECT" -f infra/runtime/compose.lab.yaml down --volumes --remove-orphans
   browser:
     name: Synthetic customer and hardware browser journeys
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-24.04"') }}
     timeout-minutes: 15
     defaults:
       run:

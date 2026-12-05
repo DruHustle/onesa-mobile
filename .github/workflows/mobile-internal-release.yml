@@ -47,7 +47,7 @@ env:
 jobs:
   qualify:
     name: Native source and release contract
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-24.04"') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -84,7 +84,7 @@ jobs:
     needs: qualify
     if: github.event_name == 'workflow_dispatch' && github.repository == 'DruHustle/onesa-mobile' && github.ref == 'refs/heads/main' && (inputs.platform == 'both' || inputs.platform == 'android')
     environment: mobile-internal
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_ANDROID_RUNNER || '"ubuntu-24.04"') }}
     timeout-minutes: 90
     env:
       RELEASE_BUILD_NUMBER: ${{ inputs.build_number }}
@@ -153,7 +153,7 @@ jobs:
     needs: qualify
     if: github.event_name == 'workflow_dispatch' && github.repository == 'DruHustle/onesa-mobile' && github.ref == 'refs/heads/main' && (inputs.platform == 'both' || inputs.platform == 'ios')
     environment: mobile-internal
-    runs-on: macos-26
+    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_MAC_RUNNER || '"macos-26"') }}
     timeout-minutes: 120
     env:
       RELEASE_BUILD_NUMBER: ${{ inputs.build_number }}
