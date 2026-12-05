@@ -25,7 +25,7 @@ env:
   MOBILE: onesa-mobile-frontend/mobile
 jobs:
   package:
-    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-24.04"') }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - name: Check hosted validation allowance
@@ -125,7 +125,7 @@ jobs:
   publish:
     if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
     needs: package
-    runs-on: ${{ fromJSON(!github.event.pull_request.head.repo.fork && vars.ONESA_LINUX_RUNNER || '"ubuntu-24.04"') }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     environment: android-distribution
     permissions:
