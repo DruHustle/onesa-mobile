@@ -72,7 +72,8 @@ Fresh sensitive actions use `requireFresh`, not a newly minted session timestamp
 
 ### Managed Auth0 session renewal
 
-Managed access tokens for `https://api.mobile.onesa.eu` live at most 300 seconds.
+Managed access tokens for PasoFi's shared audience `https://api.pasofi.mobile.onesa.eu` live at most 300 seconds.
+Renewals send `onesa_product=mobile`, because a refresh has no callback that could select Mobile.
 A customer sign-in requests `offline_access`. When the Auth0 API allows offline
 access, the sealed refresh token is kept server-side in `mobile_auth_renewals`, and
 the session lasts until eight hours after sign-in. About 30 seconds before the access

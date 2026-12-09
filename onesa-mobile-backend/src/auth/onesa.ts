@@ -57,11 +57,17 @@ export function validateOnesaAssertion(value: unknown, config: OnesaConfig, now:
   };
 }
 
+// Mobile shares PasoFi's Auth0 API audience (owner decision, 2026-12-09:
+// PasoFi is a future Mobile product). Onesa Identity selects Mobile from this
+// application's exact callback, or from the product a renewal names, and the
+// token is accepted only when its products claim names Mobile.
+export const managedAudience = "https://api.pasofi.mobile.onesa.eu";
+
 export function validateOnesaConfig(config: OnesaConfig, publicOrigin: string): void {
   const issuer = new URL(config.issuer), redirect = new URL(config.redirectUri);
   const validIssuer = config.audience === undefined
     ? issuer.pathname === "/api/v1/identity" && config.issuer === issuer.origin + issuer.pathname
-    : config.issuer === issuer.origin + "/" && config.audience === "https://api.mobile.onesa.eu";
+    : config.issuer === issuer.origin + "/" && config.audience === managedAudience;
   if (issuer.protocol !== "https:" || issuer.username || issuer.password || issuer.search || issuer.hash ||
       !validIssuer ||
       !/^[A-Za-z0-9_-]{16,128}$/.test(config.clientId) || config.clientSecret.length < 48 || config.clientSecret.length > 256 ||
@@ -203,7 +209,8 @@ export class OnesaIdentity {
     const client = await this.client();
     let tokens: Awaited<ReturnType<typeof oidc.refreshTokenGrant>>;
     try {
-      tokens = await oidc.refreshTokenGrant(client, refreshToken);
+      // A renewal carries no callback, so it names Mobile on the shared audience.
+      tokens = await oidc.refreshTokenGrant(client, refreshToken, { onesa_product: "mobile" });
     } catch (error) {
       // A provider refusal is final for this session. Transport failures, rate
       // limits and provider errors leave the session for a later retry.

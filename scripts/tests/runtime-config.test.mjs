@@ -36,7 +36,7 @@ test('production Compose isolates the default project, volume, port and proxy ne
   const env = {...process.env,
     MOBILE_API_IMAGE: 'sha256:' + 'a'.repeat(64), MOBILE_GATEWAY_IMAGE: 'sha256:' + 'b'.repeat(64),
     MOBILE_PUBLIC_ORIGIN: 'https://mobile.example.test', MOBILE_ONESA_ISSUER: 'https://auth.onesa.eu/',
-    MOBILE_ONESA_API_AUDIENCE: 'https://api.mobile.onesa.eu', MOBILE_ONESA_CLIENT_ID: 'synthetic-client-reference',
+    MOBILE_ONESA_API_AUDIENCE: 'https://api.pasofi.mobile.onesa.eu', MOBILE_ONESA_CLIENT_ID: 'synthetic-client-reference',
     MOBILE_ONESA_SECRET_FILE: syntheticCredentialPath, MOBILE_AUTH_KEY_FILE: syntheticCredentialPath};
   for (const key of Object.keys(env)) {
     if (key === 'COMPOSE_PROJECT_NAME' || key.startsWith('MOBILE_LAB_') || key.startsWith('MOBILE_PRODUCTION_')) delete env[key];
@@ -119,12 +119,12 @@ test('actual Compose merge binds the explicitly selected existing volume and ref
     }
     const managed = config('production', true, {
       MOBILE_ONESA_ISSUER: 'https://auth.onesa.eu/',
-      MOBILE_ONESA_API_AUDIENCE: 'https://api.mobile.onesa.eu',
+      MOBILE_ONESA_API_AUDIENCE: 'https://api.pasofi.mobile.onesa.eu',
     });
     assert.equal(managed.status, 0);
     const managedEnvironment = JSON.parse(managed.stdout).services.api.environment;
     assert.equal(managedEnvironment.ONESA_ISSUER, 'https://auth.onesa.eu/');
-    assert.equal(managedEnvironment.ONESA_MOBILE_API_AUDIENCE, 'https://api.mobile.onesa.eu');
+    assert.equal(managedEnvironment.ONESA_MOBILE_API_AUDIENCE, 'https://api.pasofi.mobile.onesa.eu');
     const legacyEnvironment = JSON.parse(config('production').stdout).services.api.environment;
     assert.equal(legacyEnvironment.ONESA_ISSUER, 'https://identity.example.test/api/v1/identity');
     assert.equal(legacyEnvironment.ONESA_MOBILE_API_AUDIENCE, '');

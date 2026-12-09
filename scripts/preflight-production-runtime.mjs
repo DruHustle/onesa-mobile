@@ -91,7 +91,7 @@ function protectedFile(env, name, valid) {
 
 function checkManagedIdentity(env) {
   if (env.MOBILE_PUBLIC_ORIGIN !== 'https://mobile.onesa.eu' || env.MOBILE_ONESA_ISSUER !== 'https://auth.onesa.eu/' ||
-      env.MOBILE_ONESA_API_AUDIENCE !== 'https://api.mobile.onesa.eu' || !env.MOBILE_ONESA_CLIENT_ID?.trim()) {
+      env.MOBILE_ONESA_API_AUDIENCE !== 'https://api.pasofi.mobile.onesa.eu' || !env.MOBILE_ONESA_CLIENT_ID?.trim()) {
     throw new Error('Set the approved Mobile origin, managed issuer, resource audience and registered Mobile client ID.');
   }
   protectedFile(env, 'MOBILE_ONESA_SECRET_FILE', value => value.length > 0);
