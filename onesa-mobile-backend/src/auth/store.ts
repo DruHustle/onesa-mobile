@@ -18,6 +18,9 @@ export interface FlowRow {
   state_hash: string; cookie_hash: string; verifier: string; nonce: string; surface: Surface;
   return_to: string; expires_at: number; native_challenge: string | null; native_state: string | null;
 }
+export interface RenewalRow {
+  session_id: string; refresh_token: string; access_expires_at: number;
+}
 export interface HandoffRow {
   code_hash: string; challenge: string; state: string; token: string; expires_at: number;
 }
@@ -91,6 +94,9 @@ export class AuthStore {
       "CREATE INDEX IF NOT EXISTS mobile_auth_sessions_subject ON mobile_auth_sessions(subject)",
       "CREATE TABLE IF NOT EXISTS mobile_auth_flows (state_hash TEXT PRIMARY KEY, cookie_hash TEXT NOT NULL, verifier TEXT NOT NULL, nonce TEXT NOT NULL, surface TEXT NOT NULL CHECK(surface IN ('customer','staff')), return_to TEXT NOT NULL, expires_at INTEGER NOT NULL, native_challenge TEXT, native_state TEXT) STRICT",
       "CREATE TABLE IF NOT EXISTS mobile_auth_handoffs (code_hash TEXT PRIMARY KEY, challenge TEXT NOT NULL, state TEXT NOT NULL, token TEXT NOT NULL, expires_at INTEGER NOT NULL) STRICT",
+      // A managed customer session may hold one sealed provider refresh token. It is
+      // deleted with its session; the access token it renews stays in the session row.
+      "CREATE TABLE IF NOT EXISTS mobile_auth_renewals (session_id TEXT PRIMARY KEY REFERENCES mobile_auth_sessions(id) ON DELETE CASCADE, refresh_token TEXT NOT NULL, access_expires_at INTEGER NOT NULL) STRICT",
       "CREATE TABLE IF NOT EXISTS mobile_auth_limits (key_hash TEXT PRIMARY KEY, hits INTEGER NOT NULL, until_at INTEGER NOT NULL) STRICT",
       "CREATE TABLE IF NOT EXISTS mobile_auth_events (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, subject TEXT, action TEXT NOT NULL, outcome TEXT NOT NULL) STRICT",
     ].join(";") + ";");
@@ -140,6 +146,12 @@ export class AuthStore {
   addSession(row: SessionRow): void {
     this.db.prepare("INSERT INTO mobile_auth_sessions VALUES(?,?,?,?,?,?,?,?,?,?)").run(
       row.id, row.token_hash, row.subject, row.source, row.csrf, row.authenticated_at, row.expires_at, row.user_revision, row.onesa_access_token, row.surface);
+  }
+  addRenewal(sessionId: string, refreshToken: string, accessExpiresAt: number): void {
+    this.db.prepare("INSERT INTO mobile_auth_renewals(session_id,refresh_token,access_expires_at) VALUES(?,?,?)").run(sessionId, refreshToken, accessExpiresAt);
+  }
+  renewal(sessionId: string): RenewalRow | undefined {
+    return this.db.prepare("SELECT * FROM mobile_auth_renewals WHERE session_id=?").get(sessionId) as RenewalRow | undefined;
   }
   deleteSession(id: string): void { this.db.prepare("DELETE FROM mobile_auth_sessions WHERE id=?").run(id); }
   record(subject: string | null, action: string, outcome: string): void {

@@ -70,6 +70,31 @@ roles from a decoded ID token or client input never authorize an operation.
 Source authentication time/factors are retained. Every staff role requires MFA.
 Fresh sensitive actions use `requireFresh`, not a newly minted session timestamp.
 
+### Managed Auth0 session renewal
+
+Managed access tokens for `https://api.mobile.onesa.eu` live at most 300 seconds.
+A customer sign-in requests `offline_access`. When the Auth0 API allows offline
+access, the sealed refresh token is kept server-side in `mobile_auth_renewals`, and
+the session lasts until eight hours after sign-in. About 30 seconds before the access
+token expires, the next request renews it. Auth0 runs the Onesa post-login policy again
+for every renewal, so a removed Mobile grant ends the session.
+
+- Concurrent requests for the same session share one renewal, because a rotating refresh
+  token must not be reused.
+- If the provider refuses renewal (HTTP 400, 401 or 403), the session and its refresh
+  token are deleted.
+- During a provider outage, an access token that has not expired yet stays usable. Each
+  session then waits 10 seconds before trying to renew again.
+- Renewal is not a new sign-in: `requireFresh` still uses the original sign-in time.
+- Sign-out deletes the local session first, then revokes the refresh token at
+  `oauth/revoke`. `centralRevocation` reports `confirmed` or `unavailable`.
+- Restore deletes every stored refresh token.
+
+Staff sign-ins never request offline access, because each staff request needs an
+authentication factor less than 300 seconds old. If the API does not allow offline
+access, Auth0 issues no refresh token, and the customer session ends when its access
+token expires.
+
 ## HTTP integration
 
 - `beginOnesa` returns an authorization URL and a complete flow `Set-Cookie` value.

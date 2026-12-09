@@ -242,6 +242,10 @@ export async function restoreBackup({ inputPath, databasePath, keyPath, mode, no
       db.exec("CREATE TABLE IF NOT EXISTS mobile_auth_environment (id INTEGER PRIMARY KEY CHECK(id=1), mode TEXT NOT NULL CHECK(mode IN ('lab','production'))) STRICT");
       db.prepare('INSERT OR IGNORE INTO mobile_auth_environment(id,mode) VALUES(1,?)').run(mode);
       invalidatedSessions = Number(db.prepare('SELECT count(*) AS n FROM mobile_auth_sessions').get().n);
+      // Recovery connections do not enforce foreign keys. Remove sealed provider
+      // refresh tokens explicitly; archives made before renewal lack the table.
+      if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mobile_auth_renewals'").get())
+        db.exec('DELETE FROM mobile_auth_renewals;');
       db.exec('DELETE FROM mobile_auth_sessions; DELETE FROM mobile_auth_flows; DELETE FROM mobile_auth_handoffs;');
       // Cover the authenticator's accepted +1 skew window as well as the current step.
       // Staff may need to wait up to 60 seconds before a new code is accepted after restore.

@@ -315,3 +315,147 @@ test("empty, unusable and ambiguous JWKS refreshes never replace the last verifi
     }
   }
 });
+
+test("managed customer sessions renew through the provider policy, share one renewal and end when it refuses", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const root = mkdtempSync(join(tmpdir(), "onesa-mobile-renewal-"));
+  const options: AuthConfig = {
+    mode: "production",
+    publicOrigin: origin,
+    allowedOrigins: [origin],
+    encryptionKey: randomBytes(32).toString("hex"),
+    databasePath: join(root, "accounts.sqlite"),
+    onesa: config,
+  };
+  const auth = new AuthService(options);
+  const original = globalThis.fetch;
+  const refreshes: string[] = [], revoked: string[] = [];
+  let query = new URLSearchParams(), issued = 0, refusal: number | null = null, offline = false, revokeStatus = 200, grant: JWTPayload = {};
+  const tokenResponse = async (extra: Record<string, unknown> = {}) => {
+    const now = Math.floor(Date.now() / 1000);
+    return Response.json({
+      token_type: "Bearer",
+      id_token: await jwt({ iss: issuer, aud: config.clientId, sub: subject, nonce: query.get("nonce"), auth_time: now, iat: now, exp: now + 180 }),
+      access_token: await access(grant),
+      ...extra,
+    });
+  };
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/.well-known/openid-configuration")
+      return Response.json({
+        issuer,
+        authorization_endpoint: issuer + "authorize",
+        token_endpoint: issuer + "oauth/token",
+        jwks_uri: issuer + ".well-known/jwks.json",
+        response_types_supported: ["code"],
+        subject_types_supported: ["public"],
+        id_token_signing_alg_values_supported: ["RS256"],
+        token_endpoint_auth_methods_supported: ["client_secret_basic", "client_secret_post"],
+        code_challenge_methods_supported: ["S256"],
+      });
+    if (url.pathname === "/.well-known/jwks.json") return Response.json(jwks);
+    if (url.pathname === "/oauth/revoke") {
+      const body = JSON.parse(String(init?.body));
+      assert.equal(body.client_id, config.clientId);
+      revoked.push(body.token);
+      return new Response(null, { status: revokeStatus });
+    }
+    assert.equal(url.pathname, "/oauth/token");
+    const form = new URLSearchParams(String(init?.body));
+    if (form.get("grant_type") === "authorization_code")
+      return tokenResponse({ refresh_token: "synthetic-refresh-" + ++issued });
+    assert.equal(form.get("grant_type"), "refresh_token");
+    refreshes.push(form.get("refresh_token")!);
+    if (offline) throw new TypeError("Synthetic provider outage");
+    if (refusal !== null) return Response.json({ error: "access_denied", error_description: "Synthetic policy refusal" }, { status: refusal });
+    // A rotating provider returns a new refresh token with each renewal.
+    return tokenResponse({ refresh_token: "synthetic-refresh-" + ++issued });
+  };
+  const signIn = async (surface: "customer" | "staff" = "customer") => {
+    const start = await auth.beginOnesa({ surface });
+    query = new URL(start.redirectUrl).searchParams;
+    const callback = new URL(config.redirectUri);
+    callback.search = new URLSearchParams({ code: "synthetic", state: query.get("state")! }).toString();
+    return { scope: query.get("scope"), result: await auth.completeOnesa({ url: callback, flowCookie: start.flowCookie }) };
+  };
+  const cookie = (token: string) => ({ cookie: "__Host-onesa_mobile_session=" + token });
+  const renewals = () => Number(auth.store.db.prepare("SELECT count(*) AS n FROM mobile_auth_renewals").get()?.n);
+  try {
+    const first = await signIn();
+    assert.equal(first.scope, "openid profile offline_access");
+    const signedInAt = first.result.session.authenticatedAt;
+    // The session outlives its 180-second access token, up to the eight-hour sign-in limit.
+    assert.equal(first.result.session.expiresAt, signedInAt + 28_800);
+    assert.equal((await auth.authenticate(cookie(first.result.token)))?.subject, uid);
+    assert.deepEqual(refreshes, []);
+
+    // Close to expiry, concurrent requests share one renewal of the rotating token.
+    t.mock.timers.tick(170_000);
+    const [a, b] = await Promise.all([auth.authenticate(cookie(first.result.token)), auth.authenticate(cookie(first.result.token))]);
+    assert.deepEqual(refreshes, ["synthetic-refresh-1"]);
+    for (const renewed of [a, b]) {
+      assert.equal(renewed?.subject, uid);
+      assert.equal(renewed?.role, "customer");
+      // Renewal is not a new sign-in, so fresh-action checks keep the original time.
+      assert.equal(renewed?.authenticatedAt, signedInAt);
+      assert.equal(renewed?.expiresAt, signedInAt + 28_800);
+    }
+    assert.equal((await auth.authenticate(cookie(first.result.token)))?.subject, uid);
+    assert.equal(refreshes.length, 1, "a renewed token is reused until it nears expiry");
+
+    // A provider outage keeps a still-valid token and waits before retrying.
+    t.mock.timers.tick(160_000);
+    offline = true;
+    const during = await auth.authenticate(cookie(first.result.token));
+    assert.equal(during?.subject, uid);
+    // 330 seconds after sign-in: a renewed token does not count as a fresh sign-in.
+    assert.throws(() => auth.requireFresh(during!), { code: "REAUTHENTICATION_REQUIRED" });
+    assert.equal((await auth.authenticate(cookie(first.result.token)))?.subject, uid);
+    assert.deepEqual(refreshes, ["synthetic-refresh-1", "synthetic-refresh-2"]);
+    // Once the token has expired, an outage cannot be mistaken for access.
+    t.mock.timers.tick(30_000);
+    await assert.rejects(auth.authenticate(cookie(first.result.token)), { status: 503, code: "AUTH_PROVIDER_UNAVAILABLE" });
+    offline = false;
+    // Retries wait ten seconds after a failed renewal, so a recovering provider is not flooded.
+    await assert.rejects(auth.authenticate(cookie(first.result.token)), { status: 503 });
+    t.mock.timers.tick(10_000);
+    assert.equal((await auth.authenticate(cookie(first.result.token)))?.subject, uid);
+    assert.equal(refreshes.at(-1), "synthetic-refresh-2", "the stored token rotated only after a successful renewal");
+
+    // The provider's live policy removes access: the session ends and its renewal is deleted.
+    t.mock.timers.tick(200_000);
+    refusal = 403;
+    assert.equal(await auth.authenticate(cookie(first.result.token)), null);
+    assert.equal(await auth.authenticate(cookie(first.result.token)), null);
+    assert.equal(renewals(), 0);
+    refusal = null;
+
+    // Sign-out deletes the local session and revokes the provider grant.
+    const second = await signIn();
+    const session = await auth.authenticate(cookie(second.result.token));
+    const stored = refreshes.length;
+    assert.deepEqual(await auth.logoutPresented(cookie(second.result.token), { origin, csrfToken: session!.csrfToken }), { centralRevocation: "confirmed" });
+    assert.equal(revoked.at(-1), "synthetic-refresh-" + issued);
+    assert.equal(await auth.authenticate(cookie(second.result.token)), null);
+    assert.equal(refreshes.length, stored);
+    revokeStatus = 503;
+    const third = await signIn();
+    const thirdSession = await auth.authenticate(cookie(third.result.token));
+    assert.deepEqual(await auth.logoutPresented(cookie(third.result.token), { origin, csrfToken: thirdSession!.csrfToken }), { centralRevocation: "unavailable" });
+    assert.equal(await auth.authenticate(cookie(third.result.token)), null, "local sign-out does not depend on the provider");
+
+    // Staff never request offline access, and a refresh token returned anyway is not kept:
+    // every staff request needs a factor less than 300 seconds old.
+    grant = { [scope + "roles"]: ["support"], [scope + "mfa_time"]: Math.floor(Date.now() / 1000) };
+    const staff = await signIn("staff");
+    assert.equal(staff.scope, "openid profile");
+    assert.equal(staff.result.session.role, "support");
+    assert.ok(staff.result.session.expiresAt <= Math.floor(Date.now() / 1000) + 180);
+    assert.equal(renewals(), 0);
+  } finally {
+    globalThis.fetch = original;
+    auth.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

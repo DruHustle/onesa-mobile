@@ -1,12 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { createHash } from "node:crypto";
-import { AuthStore, type HandoffRow, type SessionRow } from "./store.ts";
+import { AuthStore, type HandoffRow, type RenewalRow, type SessionRow } from "./store.ts";
 import { constantEqual, digest, hashPassword, newTotpSecret, randomToken, seal, totpStep, unseal, verifyPassword } from "./crypto.ts";
 import { OnesaIdentity, validateOnesaConfig } from "./onesa.ts";
 import { AuthError, isRole, isStaff, type AuthConfig, type AuthIssue, type AuthPrincipal, type AuthSession, type Role, type Surface } from "./types.ts";
 export { AuthError, roles, type AuthConfig, type AuthIssue, type AuthPrincipal, type AuthSession, type Role, type Surface } from "./types.ts";
 
 const SESSION_SECONDS = 28_800;
+// Renew a managed access token shortly before it expires, and wait this long
+// after a provider outage before another renewal attempt for the same session.
+const RENEW_BEFORE_SECONDS = 30;
+const RENEWAL_RETRY_SECONDS = 10;
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
@@ -73,6 +77,10 @@ export class AuthService {
   private readonly secure: boolean;
   private readonly identity: OnesaIdentity | undefined;
   private readonly dummyHash: Promise<string>;
+  // One renewal per session at a time: provider refresh tokens may rotate, and a
+  // reused rotated token can revoke the whole grant.
+  private readonly renewing = new Map<string, Promise<AuthPrincipal | null>>();
+  private readonly renewalFailures = new Map<string, number>();
   constructor(config: AuthConfig) {
     const publicUrl = origin(config.publicOrigin);
     if (config.mode !== "lab" && config.mode !== "production") throw new Error("Authentication mode must be explicit.");
@@ -185,15 +193,23 @@ export class AuthService {
       return {...principal,role:"customer"};
     return principal;
   }
-  private issue(principal: AuthPrincipal, surface: Surface, userRevision: number | null, onesaAccessToken: string | null): AuthIssue {
+  private issue(principal: AuthPrincipal, surface: Surface, userRevision: number | null, onesaAccessToken: string | null, refreshToken?: string): AuthIssue {
     const token = randomToken(), id = randomUUID(), csrfToken = randomToken();
-    const expiresAt = Math.min(principal.expiresAt, principal.authenticatedAt + SESSION_SECONDS);
+    // A renewable session lasts until the sign-in limit; each access token it
+    // holds is still short-lived and is renewed through the provider's policy.
+    const renewable = refreshToken !== undefined && onesaAccessToken !== null;
+    const expiresAt = renewable ? principal.authenticatedAt + SESSION_SECONDS : Math.min(principal.expiresAt, principal.authenticatedAt + SESSION_SECONDS);
     this.store.cleanup(nowSeconds());
-    this.store.addSession({
+    const row: SessionRow = {
       id, token_hash: digest(token), subject: principal.subject, source: principal.source, csrf: csrfToken,
       authenticated_at: principal.authenticatedAt, expires_at: expiresAt, user_revision: userRevision,
       onesa_access_token: onesaAccessToken ? seal(onesaAccessToken, this.store.key) : null, surface,
+    };
+    if (renewable) this.store.transaction(() => {
+      this.store.addSession(row);
+      this.store.addRenewal(id, seal(refreshToken, this.store.key), principal.expiresAt);
     });
+    else this.store.addSession(row);
     this.store.record(principal.subject, "session.created", "success");
     return { token, session: { ...this.surfacePrincipal(principal,surface), expiresAt, id, csrfToken, transport: "cookie" } };
   }
@@ -258,8 +274,17 @@ export class AuthService {
       };
     } else {
       if (!this.identity || !row.onesa_access_token) throw new AuthError(503, "AUTH_PROVIDER_UNAVAILABLE");
-      principal = await this.identity.inspect(unseal(row.onesa_access_token, this.store.key));
-      if (!principal || principal.subject !== row.subject || principal.authenticatedAt !== row.authenticated_at) { this.store.deleteSession(row.id); return null; }
+      const renewal = this.store.renewal(row.id);
+      principal = renewal && renewal.access_expires_at - instant <= RENEW_BEFORE_SECONDS
+        ? await this.renewSession(row, renewal, instant)
+        : await this.identity.inspect(unseal(row.onesa_access_token, this.store.key));
+      // A renewed access token has a later issue time. Renewal is not a new sign-in,
+      // so the session keeps its original authentication time for fresh-action checks.
+      if (!principal || principal.subject !== row.subject ||
+          (renewal ? principal.authenticatedAt < row.authenticated_at : principal.authenticatedAt !== row.authenticated_at)) {
+        this.store.deleteSession(row.id);
+        return null;
+      }
       // Inspection is asynchronous. Logout or expiry may have destroyed the local
       // capability while Portal was responding; its older assertion cannot revive it.
       const current = this.store.sessionByHash(row.token_hash);
@@ -267,16 +292,74 @@ export class AuthService {
         if (current?.id === row.id) this.store.deleteSession(row.id);
         return null;
       }
+      if (renewal) principal = { ...principal, authenticatedAt: row.authenticated_at, expiresAt: row.expires_at };
     }
     if (!surfaceMatches(principal.role, row.surface) || (isStaff(principal.role) && !principal.mfa)) { this.store.deleteSession(row.id); return null; }
     return { ...this.surfacePrincipal(principal,row.surface), expiresAt: Math.min(row.expires_at, principal.expiresAt), id: row.id, csrfToken: row.csrf, transport };
   }
+  private renewSession(row: SessionRow, renewal: RenewalRow, instant: number): Promise<AuthPrincipal | null> {
+    const pending = this.renewing.get(row.id);
+    if (pending) return pending;
+    const failedAt = this.renewalFailures.get(row.id);
+    if (failedAt !== undefined && instant - failedAt < RENEWAL_RETRY_SECONDS) return this.keepCurrentToken(row, renewal);
+    // Register before the renewal starts, so concurrent requests share it.
+    const task = Promise.resolve().then(() => this.performRenewal(row, renewal));
+    this.renewing.set(row.id, task);
+    const clear = () => { if (this.renewing.get(row.id) === task) this.renewing.delete(row.id); };
+    task.then(clear, clear);
+    return task;
+  }
+  private async keepCurrentToken(row: SessionRow, renewal: RenewalRow): Promise<AuthPrincipal | null> {
+    // During a provider outage, an access token that has not expired yet stays usable.
+    if (renewal.access_expires_at > nowSeconds() && this.identity && row.onesa_access_token)
+      return this.identity.inspect(unseal(row.onesa_access_token, this.store.key));
+    throw new AuthError(503, "AUTH_PROVIDER_UNAVAILABLE", "Current Onesa access cannot be verified. Try again later.");
+  }
+  private async performRenewal(row: SessionRow, renewal: RenewalRow): Promise<AuthPrincipal | null> {
+    const identity = this.identity!;
+    let renewed;
+    try {
+      renewed = await identity.renew(unseal(renewal.refresh_token, this.store.key));
+    } catch (error) {
+      if (error instanceof AuthError && (error.status === 401 || error.status === 403)) {
+        // The provider or its live policy refused this session. Sign-in is required.
+        this.renewalFailures.delete(row.id);
+        this.store.deleteSession(row.id);
+        this.store.record(row.subject, "session.renewal", "denied");
+        return null;
+      }
+      this.renewalFailures.set(row.id, nowSeconds());
+      return this.keepCurrentToken(row, renewal);
+    }
+    this.renewalFailures.delete(row.id);
+    const stored = renewed.principal.subject === row.subject && this.store.transaction(() => {
+      const session = this.store.db.prepare("SELECT expires_at FROM mobile_auth_sessions WHERE id=?").get(row.id);
+      const current = this.store.renewal(row.id);
+      // Sign-out or expiry during the provider call must not revive the session.
+      if (!session || Number(session.expires_at) <= nowSeconds() || current?.refresh_token !== renewal.refresh_token) return false;
+      this.store.db.prepare("UPDATE mobile_auth_sessions SET onesa_access_token=? WHERE id=?").run(seal(renewed.accessToken, this.store.key), row.id);
+      this.store.db.prepare("UPDATE mobile_auth_renewals SET refresh_token=?,access_expires_at=? WHERE session_id=?").run(
+        seal(renewed.refreshToken, this.store.key), renewed.principal.expiresAt, row.id);
+      return true;
+    });
+    if (stored) return renewed.principal;
+    // The new grant belongs to no session. Revoke it without delaying the response.
+    identity.revokeRenewal(renewed.refreshToken).catch(() => undefined);
+    return null;
+  }
   private async destroySession(row: SessionRow | undefined): Promise<LogoutResult> {
     if (!row) return { centralRevocation: "not_applicable" };
+    // Read before deletion: the renewal row is removed with its session.
+    const renewal = row.source === "onesa" ? this.store.renewal(row.id) : undefined;
     this.store.deleteSession(row.id);
+    this.renewalFailures.delete(row.id);
     this.store.record(row.subject, "session.signed_out", "success");
     if (row.source === "onesa" && row.onesa_access_token && this.identity) {
-      if(this.config.onesa?.audience) return {centralRevocation:"not_applicable"};
+      if (this.config.onesa?.audience) {
+        if (!renewal) return { centralRevocation: "not_applicable" };
+        try { await this.identity.revokeRenewal(unseal(renewal.refresh_token, this.store.key)); return { centralRevocation: "confirmed" }; }
+        catch { return { centralRevocation: "unavailable" }; }
+      }
       try { await this.identity.revoke(unseal(row.onesa_access_token, this.store.key)); return { centralRevocation: "confirmed" }; }
       catch { return { centralRevocation: "unavailable" }; }
     }
@@ -328,13 +411,13 @@ export class AuthService {
     if (!state || !tokenPattern.test(state) || !cookie) throw new AuthError(400, "AUTH_FLOW_INVALID", "Start a new sign-in from this browser.");
     const flow = this.store.takeFlow(digest(state), digest(cookie), nowSeconds());
     if (!flow) throw new AuthError(400, "AUTH_FLOW_INVALID", "This sign-in has expired or was already used.");
-    const { accessToken, subject } = await this.identity.exchange({
+    const { accessToken, subject, refreshToken } = await this.identity.exchange({
       url: input.url, state, nonce: flow.nonce, verifier: unseal(flow.verifier, this.store.key), surface: flow.surface,
     });
     const principal = await this.identity.inspect(accessToken);
     if (!principal || principal.subject !== subject || !surfaceMatches(principal.role, flow.surface)) throw new AuthError(403, "PRODUCT_ACCESS_REQUIRED");
     if (flow.surface === "staff" && (!principal.mfa || nowSeconds() - principal.authenticatedAt > 300)) throw new AuthError(403, "MFA_REQUIRED");
-    const issue = this.issue(principal, flow.surface, null, accessToken);
+    const issue = this.issue(principal, flow.surface, null, accessToken, flow.surface === "customer" ? refreshToken : undefined);
     if (flow.native_challenge && flow.native_state) {
       const code = randomToken();
       this.store.db.prepare("INSERT INTO mobile_auth_handoffs VALUES(?,?,?,?,?)").run(digest(code), flow.native_challenge, flow.native_state, seal(issue.token, this.store.key), nowSeconds() + 60);

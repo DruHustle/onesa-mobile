@@ -34,7 +34,9 @@ async function fixture(t, mode = 'lab') {
     auth.db.prepare('INSERT INTO mobile_auth_users(id,username,display_name,role,password_hash,totp_secret,last_totp_counter) VALUES(?,?,?,?,?,?,?)')
       .run(actor.subject, 'synthetic-admin', actor.displayName, 'admin', 'synthetic-password-hash', seal(totpSeed, auth.key), 1);
   }
-  auth.addSession({ id: randomUUID(), token_hash: randomBytes(32).toString('hex'), subject: actor.subject, source: mode === 'lab' ? 'lab' : 'onesa', csrf: randomBytes(24).toString('hex'), authenticated_at: 1, expires_at: 9999999999, user_revision: mode === 'lab' ? 1 : null, onesa_access_token: mode === 'production' ? seal('synthetic-provider-token', auth.key) : null, surface: 'staff' });
+  const sessionId = randomUUID();
+  auth.addSession({ id: sessionId, token_hash: randomBytes(32).toString('hex'), subject: actor.subject, source: mode === 'lab' ? 'lab' : 'onesa', csrf: randomBytes(24).toString('hex'), authenticated_at: 1, expires_at: 9999999999, user_revision: mode === 'lab' ? 1 : null, onesa_access_token: mode === 'production' ? seal('synthetic-provider-token', auth.key) : null, surface: 'staff' });
+  auth.addRenewal(sessionId, seal('synthetic-provider-refresh-token', auth.key), 9999999999);
   auth.db.prepare('INSERT INTO mobile_auth_flows VALUES(?,?,?,?,?,?,?,?,?)').run('state-hash','cookie-hash','sealed-verifier','nonce','staff','/',9999999999,null,null);
   auth.db.prepare('INSERT INTO mobile_auth_handoffs VALUES(?,?,?,?,?)').run('code-hash','challenge','state','sealed-token',9999999999);
   return { root, database, keyPath, archive, target, store, auth, actor, record, config, totpSeed };
@@ -61,7 +63,7 @@ test('online WAL backup restores records, idempotency and audit while invalidati
     assert.equal(store.get('sites', f.record.id).name, 'Synthetic recovery bench');
     assert.equal(store.verifyAudit(), true);
     assert.equal(store.db.prepare('SELECT count(*) AS n FROM platform_idempotency').get().n, 1);
-    for (const table of ['mobile_auth_sessions', 'mobile_auth_flows', 'mobile_auth_handoffs']) assert.equal(auth.db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n, 0);
+    for (const table of ['mobile_auth_sessions', 'mobile_auth_renewals', 'mobile_auth_flows', 'mobile_auth_handoffs']) assert.equal(auth.db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n, 0);
     const user = auth.userById(f.actor.subject);
     assert.equal(user.disabled, 1, 'restored historical credentials cannot resurrect revoked access');
     assert.equal(user.revision, 2, 'restored identity capabilities require a new revision');
@@ -161,7 +163,10 @@ test('production recovery excludes the external authentication key and clears pr
   await assert.rejects(lstat(f.target + '.authkey'), { code: 'ENOENT' });
   assert.throws(() => new AuthStore({ ...f.config, mode: 'lab', databasePath: f.target }), /different deployment mode/);
   const auth = new AuthStore({ ...f.config, databasePath: f.target });
-  try { assert.equal(auth.db.prepare('SELECT count(*) AS n FROM mobile_auth_sessions').get().n, 0); }
+  try {
+    assert.equal(auth.db.prepare('SELECT count(*) AS n FROM mobile_auth_sessions').get().n, 0);
+    assert.equal(auth.db.prepare('SELECT count(*) AS n FROM mobile_auth_renewals').get().n, 0, 'restored archives carry no usable provider refresh token');
+  }
   finally { auth.close(); }
   const verify = new DatabaseSync(f.target, { readOnly: true });
   try { assert.equal(verify.prepare('SELECT count(*) AS n FROM platform_records').get().n, 1); }
