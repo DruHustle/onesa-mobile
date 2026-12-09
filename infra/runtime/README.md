@@ -228,7 +228,9 @@ Node image versions are fixed; the official NGINX stable image tag can move when
 
 ## Gateway publication and API isolation
 
-The web gateway joins both `ingress` and the internal `private` network. Docker needs a default-gateway network to publish a host port; an internal-only gateway can appear healthy while its requested host port is absent. The API joins only `private`, has no published port and retains outbound isolation. Only the gateway has an ordinary bridge/default route. Its host binding is explicitly `127.0.0.1`; NGINX proxies only to the fixed private API. The container smoke test verifies the actual mapping and network membership before testing requests. [Docker maintainer explanation](https://github.com/moby/moby/discussions/53256); [Compose internal networks](https://docs.docker.com/compose/how-tos/networking/#internal-networks).
+In the lab, the web gateway joins both `ingress` and the internal `private` network. Docker needs a default-gateway network to publish a host port; an internal-only gateway can appear healthy while its requested host port is absent. The API joins only `private`, has no published port and retains outbound isolation. Only the gateway has an ordinary bridge/default route.
+
+The production overlay makes `private` an ordinary bridge, because the API must reach the identity provider. The gateway therefore publishes its loopback port through `private` alone, and production creates no `ingress` network. Production then needs only the explicitly addressed `MOBILE_PRODUCTION_SUBNET`, and nothing from Docker's default address pools, which a shared host may have exhausted. Its host binding is explicitly `127.0.0.1`; NGINX proxies only to the fixed private API. The container smoke test verifies the actual mapping and network membership before testing requests. [Docker maintainer explanation](https://github.com/moby/moby/discussions/53256); [Compose internal networks](https://docs.docker.com/compose/how-tos/networking/#internal-networks).
 
 ## Qualification matrix
 
