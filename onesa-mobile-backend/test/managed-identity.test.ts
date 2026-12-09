@@ -12,7 +12,7 @@ import { ManagedAccess } from "../src/auth/managed-access.ts";
 
 const issuer = "https://authority.example.test/";
 const origin = "https://mobile.example.test";
-const audience = "https://api.mobile.onesa.eu";
+const audience = "https://api.pasofi.mobile.onesa.eu";
 const scope = "https://onesa.eu/claims/";
 const config = {
   issuer,
@@ -366,6 +366,7 @@ test("managed customer sessions renew through the provider policy, share one ren
     if (form.get("grant_type") === "authorization_code")
       return tokenResponse({ refresh_token: "synthetic-refresh-" + ++issued });
     assert.equal(form.get("grant_type"), "refresh_token");
+    assert.equal(form.get("onesa_product"), "mobile", "a renewal names Mobile on the shared PasoFi audience");
     refreshes.push(form.get("refresh_token")!);
     if (offline) throw new TypeError("Synthetic provider outage");
     if (refusal !== null) return Response.json({ error: "access_denied", error_description: "Synthetic policy refusal" }, { status: refusal });

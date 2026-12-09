@@ -177,7 +177,7 @@ The overlay uses a separate `mobile-production-data` volume and requires:
 
 - `MOBILE_PUBLIC_ORIGIN`: approved HTTPS origin.
 - `MOBILE_ONESA_ISSUER=https://auth.onesa.eu/` for the managed Onesa client, including its trailing slash.
-- `MOBILE_ONESA_API_AUDIENCE=https://api.mobile.onesa.eu` for the managed Mobile resource. The audience is an OAuth identifier. Set the gateway HTTPS origin separately for the Vercel rewrite.
+- `MOBILE_ONESA_API_AUDIENCE=https://api.pasofi.mobile.onesa.eu`, PasoFi's API audience, which Mobile shares. The audience is an OAuth identifier. Set the gateway HTTPS origin separately for the Vercel rewrite.
 - `MOBILE_ONESA_CLIENT_ID`: registered Mobile confidential-client identifier.
 - `MOBILE_ONESA_SECRET_FILE`: protected client-secret file.
 - `MOBILE_AUTH_KEY_FILE`: protected 64-hex-character authentication encryption key file.

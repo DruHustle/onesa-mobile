@@ -53,7 +53,7 @@ Security headers restrict scripts and connections to the same origin, prohibit f
 
 ## Commission account access before mobile service
 
-1. Deploy the production API and gateway on the Onesa server with its dedicated volume and the registered Mobile OIDC client. In the production Compose environment, set `MOBILE_PUBLIC_ORIGIN=https://mobile.onesa.eu`, `MOBILE_ONESA_ISSUER=https://auth.onesa.eu/` and `MOBILE_ONESA_API_AUDIENCE=https://api.mobile.onesa.eu`. The gateway serves `/api/` on its own approved HTTPS hostname under `onesa.eu`. [Runtime configuration](../infra/runtime/README.md).
+1. Deploy the production API and gateway on the Onesa server with its dedicated volume and the registered Mobile OIDC client. In the production Compose environment, set `MOBILE_PUBLIC_ORIGIN=https://mobile.onesa.eu`, `MOBILE_ONESA_ISSUER=https://auth.onesa.eu/` and `MOBILE_ONESA_API_AUDIENCE=https://api.pasofi.mobile.onesa.eu`. The gateway serves `/api/` on its own approved HTTPS hostname under `onesa.eu`. [Runtime configuration](../infra/runtime/README.md).
 2. On that gateway, confirm `GET /api/v1/session` returns `mode: production`, `authMode: onesa`, `ssoAvailable: true` and an anonymous session. Confirm `GET /api/v1/status` advertises launch interest while sales, carrier provisioning, live payments and satellite entitlement are false.
 3. Set `MOBILE_ACCOUNT_GATEWAY_ORIGIN` to that HTTPS **origin** in the Vercel project's Production environment and redeploy. The rewrite preserves the API path, query and method on the public custom domain. Previews and other aliases keep the holding response. Leave the variable unset until the gateway exists. Removing it and redeploying restores the holding response.
 4. On the custom domain, use an approved test customer to complete Onesa sign-in, register interest, refresh, withdraw and sign out. Confirm the account export and staff view reflect the withdrawal. Verify the callback round trip, secure cookie, logout and unauthenticated access before inviting customers. A new customer can create a central Onesa account, verify email and request Mobile access through Onesa Account.
@@ -65,9 +65,9 @@ Anonymous checks against the production tenant found these prerequisites:
 | Item | State |
 | --- | --- |
 | Callback `https://mobile.onesa.eu/api/v1/auth/onesa/callback` | Registered on the shared "PasoFi & Onesa Mobile" application |
-| Auth0 API `https://api.mobile.onesa.eu` | **Missing.** `/authorize` returns `Service not found` |
-| Identity resource map | Must map that audience to product `mobile` and the Mobile client |
-| Allowed logout URL | Lists `https://mobile.onesa.eu` without the trailing slash. Keep `MOBILE_ONESA_BROWSER_LOGOUT` off until `https://mobile.onesa.eu/` is allowed |
+| Auth0 API | Mobile shares PasoFi's `https://api.pasofi.mobile.onesa.eu` (RS256, 300 s, offline access). The shared client already has a user grant for it. |
+| Identity resource map | The PasoFi entry lists a `mobile` member with Mobile's exact callback (onesa-identity, shared audiences) |
+| Allowed logout URL | Auth0 accepts `https://mobile.onesa.eu/` (checked 2026-12-09: 302 on `/oidc/logout`, 400 for unlisted URLs) |
 
 The identity owner creates the API with RS256 signing and a token lifetime of at most 300 seconds. Enabling **Allow Offline Access** lets customer sessions renew for up to eight hours (see [session renewal](../onesa-mobile-backend/src/auth/README.md#managed-auth0-session-renewal)). Without it, each customer session ends with its first access token. The shared application's settings and grants stay unchanged, because PasoFi depends on them.
 
