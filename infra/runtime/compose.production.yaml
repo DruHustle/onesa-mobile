@@ -31,7 +31,11 @@ services:
     pull_policy: never
     ports: !override
       - '127.0.0.1:${MOBILE_PRODUCTION_PORT:-${MOBILE_LAB_PORT:-8081}}:8080'
-    networks:
+    # The production private network already has a default route for identity
+    # egress, so the gateway publishes through it. Dropping the lab's ingress
+    # network avoids a second network from Docker's default address pools, which
+    # a shared host may have exhausted.
+    networks: !override
       private:
         ipv4_address: '${MOBILE_PRODUCTION_PROXY_IP:-${MOBILE_LAB_PROXY_IP:-172.31.249.2}}'
 networks:

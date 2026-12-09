@@ -4,6 +4,19 @@ import * as oidc from "openid-client";
 import { AuthError, isRole, isStaff, type AuthPrincipal, type OnesaConfig, type Surface } from "./types.ts";
 
 const MAX_RESPONSE = 65_536;
+// Opaque provider refresh tokens. The bound only rejects malformed responses.
+const refreshPattern = /^[\x21-\x7e]{16,2048}$/;
+export interface OnesaGrant {
+  readonly accessToken: string;
+  readonly subject: string;
+  /** Present only for a managed customer sign-in whose API allows offline access. */
+  readonly refreshToken?: string;
+}
+export interface OnesaRenewal {
+  readonly accessToken: string;
+  readonly refreshToken: string;
+  readonly principal: AuthPrincipal;
+}
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -138,7 +151,9 @@ export class OnesaIdentity {
     const parameters: Record<string, string> = {
       redirect_uri: this.config.redirectUri,
       response_type: "code",
-      scope: this.managed ? "openid profile" : "openid email profile onesa",
+      // Only a managed customer session can renew. Staff always return to the
+      // provider, because each staff request needs a factor less than 300 seconds old.
+      scope: this.managed ? (input.surface === "customer" ? "openid profile offline_access" : "openid profile") : "openid email profile onesa",
       ...(this.config.audience ? {audience:this.config.audience}:{}),
       ...(input.signup ? {screen_hint:"signup"} : {}),
       code_challenge: await oidc.calculatePKCECodeChallenge(input.verifier),
@@ -149,7 +164,7 @@ export class OnesaIdentity {
     if (input.surface === "staff") { parameters.acr_values = this.managed ? "http://schemas.openid.net/pape/policies/2007/06/multi-factor" : "urn:onesa:mfa"; parameters.max_age = "300"; }
     return oidc.buildAuthorizationUrl(client, parameters).href;
   }
-  async exchange(input: { url: URL; state: string; nonce: string; verifier: string; surface: Surface }): Promise<{ accessToken: string; subject: string }> {
+  async exchange(input: { url: URL; state: string; nonce: string; verifier: string; surface: Surface }): Promise<OnesaGrant> {
     try {
       const tokens = await oidc.authorizationCodeGrant(await this.client(), input.url, {
         pkceCodeVerifier: input.verifier, expectedState: input.state, expectedNonce: input.nonce,
@@ -159,7 +174,9 @@ export class OnesaIdentity {
       if (!tokens.access_token || tokens.access_token.length < 16 || tokens.access_token.length > (this.managed ? 16_384 : 2048) ||
           tokens.token_type.toLowerCase() !== "bearer" || !claims?.sub) throw new Error("Token response rejected.");
       const subject=this.managed ? (await this.managed.verify(tokens.access_token,claims.sub)).subject : claims.sub;
-      return { accessToken: tokens.access_token, subject };
+      const refreshToken = this.managed && input.surface === "customer" && typeof tokens.refresh_token === "string" &&
+        refreshPattern.test(tokens.refresh_token) ? tokens.refresh_token : undefined;
+      return { accessToken: tokens.access_token, subject, ...(refreshToken ? { refreshToken } : {}) };
     } catch {
       throw new AuthError(401, "AUTH_CALLBACK_REJECTED", "Onesa sign-in could not be completed. Start again.");
     }
@@ -177,6 +194,45 @@ export class OnesaIdentity {
       return await response.json();
     } catch {
       throw new AuthError(503, "AUTH_PROVIDER_UNAVAILABLE", "Current Onesa access cannot be verified. Try again later.");
+    }
+  }
+  /** Renews a managed customer access token. The provider re-runs its live access
+   * policy for every renewal, so a removed product grant ends the session. */
+  async renew(refreshToken: string): Promise<OnesaRenewal> {
+    if (!this.managed || !refreshPattern.test(refreshToken)) throw new AuthError(401, "SESSION_RENEWAL_REJECTED");
+    const client = await this.client();
+    let tokens: Awaited<ReturnType<typeof oidc.refreshTokenGrant>>;
+    try {
+      tokens = await oidc.refreshTokenGrant(client, refreshToken);
+    } catch (error) {
+      // A provider refusal is final for this session. Transport failures, rate
+      // limits and provider errors leave the session for a later retry.
+      if ((error instanceof oidc.ResponseBodyError || error instanceof oidc.WWWAuthenticateChallengeError) &&
+          [400, 401, 403].includes(error.status))
+        throw new AuthError(401, "SESSION_RENEWAL_REJECTED", "Your session has ended. Sign in again to continue.");
+      throw new AuthError(503, "AUTH_PROVIDER_UNAVAILABLE", "Current Onesa access cannot be verified. Try again later.");
+    }
+    if (!tokens.access_token || tokens.access_token.length < 16 || tokens.access_token.length > 16_384 ||
+        tokens.token_type.toLowerCase() !== "bearer")
+      throw new AuthError(503, "AUTH_PROVIDER_RESPONSE");
+    const rotated = tokens.refresh_token;
+    if (rotated !== undefined && (typeof rotated !== "string" || !refreshPattern.test(rotated)))
+      throw new AuthError(503, "AUTH_PROVIDER_RESPONSE");
+    const principal = await this.managed.verify(tokens.access_token);
+    return { accessToken: tokens.access_token, refreshToken: rotated ?? refreshToken, principal };
+  }
+  /** Revokes a managed refresh token at the provider after local sign-out. */
+  async revokeRenewal(refreshToken: string): Promise<void> {
+    if (!this.managed) throw new AuthError(503, "AUTH_PROVIDER_UNAVAILABLE");
+    try {
+      const response = await bounded(await fetch(new URL("oauth/revoke", this.config.issuer).href, {
+        method: "POST", redirect: "error", signal: AbortSignal.timeout(5000),
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ client_id: this.config.clientId, client_secret: this.config.clientSecret, token: refreshToken }),
+      }));
+      if (!response.ok) throw new Error("Revocation refused.");
+    } catch {
+      throw new AuthError(503, "AUTH_PROVIDER_UNAVAILABLE");
     }
   }
   async inspect(token: string): Promise<AuthPrincipal | null> {

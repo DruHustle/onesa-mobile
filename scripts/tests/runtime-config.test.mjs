@@ -56,6 +56,11 @@ test('production Compose isolates the default project, volume, port and proxy ne
   assert.equal(production.name, 'onesa-mobile-production');
   assert.equal(production.volumes['mobile-production-data'].name, 'onesa-mobile-production_mobile-production-data');
   assert.deepEqual(production.networks.private.ipam.config.map(entry => entry.subnet), ['172.31.249.0/28']);
+  // Production creates only its explicitly addressed network: no default-pool allocation.
+  assert.deepEqual(Object.keys(production.networks), ['private']);
+  assert.deepEqual(Object.keys(production.services.web.networks), ['private']);
+  assert.notEqual(production.networks.private.internal, true, 'the production gateway publishes through the private network');
+  assert.deepEqual(Object.keys(lab.services.web.networks).sort(), ['ingress', 'private']);
   assert.deepEqual(production.services.web.ports.map(port => [port.host_ip, port.published, port.target]), [['127.0.0.1', '8081', 8080]]);
   assert.equal(production.services.api.ports, undefined);
   assert.equal(production.services.api.networks.private.ipv4_address, '172.31.249.3');
