@@ -1,0 +1,66 @@
+/*
+ * Onesa product lockup: [mark] onesa product (owner standard, 2026-12-11).
+ * The one source for every web surface: the site, the account and internal
+ * workspaces (via src/brand/OnesaLockup.tsx) and public/404.html.
+ *
+ * Set --lockup-size on the lockup or a parent. Everything else is relative
+ * to it, so the proportions stay fixed: the product name is 44% of the
+ * wordmark, on the same baseline, and the mark is about the wordmark height.
+ * The size is capped by the viewport so the lockup never wraps or overflows
+ * at 320 px, even with 200% text size (a logotype is exempt from text resize).
+ */
+.onesa-lockup {
+  --lockup-ink: #ffffff;
+  --lockup-product: #dbebdf;
+  --lockup-mark: #c7f5b5;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.3em;
+  font-size: min(var(--lockup-size, 1.75rem), var(--lockup-max, 9vw));
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--lockup-ink);
+}
+.onesa-lockup[data-tone="light"] {
+  --lockup-ink: #001a33;
+  --lockup-product: #006f53;
+  --lockup-mark: #001a33;
+}
+.onesa-lockup-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 0.1em;
+  width: 0.96em;
+  height: 0.92em;
+  transform: skew(-12deg);
+}
+.onesa-lockup-mark i {
+  display: block;
+  width: 0.21em;
+  border-radius: 0.1em;
+  background: var(--lockup-mark);
+}
+.onesa-lockup-mark i:nth-child(1) { height: 44%; }
+.onesa-lockup-mark i:nth-child(2) { height: 70%; }
+.onesa-lockup-mark i:nth-child(3) { height: 100%; }
+.onesa-lockup-text {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.28em;
+}
+.onesa-lockup-word {
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.onesa-lockup-product {
+  font-size: 0.44em;
+  font-weight: 450;
+  letter-spacing: 0;
+  color: var(--lockup-product);
+}
+@media (forced-colors: active) {
+  .onesa-lockup-mark i { background: CanvasText; }
+  .onesa-lockup, .onesa-lockup-product { color: CanvasText; }
+}
