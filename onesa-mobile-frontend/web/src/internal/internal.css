@@ -11,7 +11,8 @@
 .ops-root .ops-skip:focus { top:8px; }
 .ops-root .ops-header { padding:14px 26px; min-height:70px; background:var(--ops-ink); color:white; display:flex; align-items:center; justify-content:space-between; gap:16px; }
 .ops-root .ops-brand { display:flex; align-items:center; gap:10px; font-size:1.45rem; font-weight:750; letter-spacing:-.05em; }
-.ops-root .ops-brand small { display:block; font-size:.875rem; line-height:1; text-transform:uppercase; letter-spacing:.23em; font-weight:500; }
+.ops-root .ops-brand > span:nth-child(2) { display:inline-flex; align-items:baseline; gap:6px; line-height:1; }
+.ops-root .ops-brand small { font-size:.875rem; letter-spacing:0; font-weight:450; color:#dbebdf; }
 .ops-root .ops-brand strong { font-size:.875rem; font-weight:550; letter-spacing:0; }
 .ops-root .ops-brand-divider { width:1px; height:26px; margin:0 4px; background:#54716a; }
 .ops-root .ops-brand-mark { display:flex; align-items:flex-end; gap:3px; transform:skew(-12deg); }
@@ -134,7 +135,7 @@
 .ops-root .ops-record, .ops-root .ops-partner, .ops-root .ops-ledger-row, .ops-root .ops-queue { overflow-wrap:anywhere; }
 .ops-root .ops-metric > strong, .ops-root .ops-amount { font-variant-numeric:tabular-nums; }
 .ops-root .ops-metric small { max-width:100%; }
-.ops-root .ops-brand small, .ops-root .ops-eyebrow, .ops-root .ops-sidebar nav button > span { font-size:.75rem; }
+.ops-root .ops-eyebrow, .ops-root .ops-sidebar nav button > span { font-size:.75rem; }
 .ops-root .ops-sidebar nav button > span { opacity:1; }
 .ops-root .ops-partner-number { color:var(--ops-muted); }
 @media (max-width:900px) {

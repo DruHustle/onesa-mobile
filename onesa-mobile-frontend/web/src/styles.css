@@ -139,14 +139,18 @@ em {
   text-decoration: none;
   font-weight: 750;
 }
+/* Wordmark: "onesa" at full size with a small lowercase product name beside it. */
+.brand > span:last-child {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  line-height: 1;
+}
 .brand-mobile {
-  display: block;
   font-size: 0.875rem;
   font-weight: 450;
-  line-height: 1;
-  letter-spacing: 0.25em;
-  margin-left: 2px;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  color: #dbebdf;
 }
 .mark {
   display: inline-flex;
@@ -1634,7 +1638,6 @@ main:focus {
 }
 
 /* Captions may be smaller than operational text, but remain readable. */
-.brand-mobile,
 .eyebrow,
 .plan-index,
 .orbit-caption,

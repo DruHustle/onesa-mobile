@@ -171,7 +171,9 @@ export const styles = StyleSheet.create({
     color: colors.navy,
     letterSpacing: -0.8,
   },
-  brandQualifier: { fontSize: 12, color: colors.muted, marginLeft: 1 },
+  // "onesa" at full size with a small lowercase product name beside it.
+  wordmarkText: { flexDirection: "row", alignItems: "baseline", gap: 5 },
+  brandQualifier: { fontSize: 13, fontWeight: "500", color: colors.muted },
   headerTag: {
     fontSize: 12,
     fontWeight: "700",
