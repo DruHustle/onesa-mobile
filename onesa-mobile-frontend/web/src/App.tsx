@@ -255,7 +255,10 @@ export default function App() {
               How it works
             </a>
             <a href="#plans" onClick={() => setScreen("explore")}>
-              Our idea
+              Plans
+            </a>
+            <a href="#questions" onClick={() => setScreen("explore")}>
+              Questions
             </a>
             <a className="account-link" href="/account/">
               My account
@@ -444,7 +447,7 @@ export default function App() {
                 ))}
               </div>
             </section>
-            <section className="shell answers-section">
+            <section id="questions" className="shell answers-section">
               <div>
                 <p className="eyebrow">Before we go further</p>
                 <h2>
@@ -458,6 +461,15 @@ export default function App() {
                 </p>
               </div>
               <div className="answers">
+                <details>
+                  <summary>When will Onesa Mobile launch?</summary>
+                  <p>
+                    There is no launch date yet. Onesa needs a licensed host
+                    network partner and the required Zimbabwe approvals before
+                    it can sell plans or activate SIMs.
+                    {interestOpen && <> <a href="/account/">Register your interest</a> to help the team decide where to start.</>}
+                  </p>
+                </details>
                 <details>
                   <summary>Can I buy or activate a SIM today?</summary>
                   <p>
@@ -799,6 +811,14 @@ export default function App() {
             Project repository <Arrow />
           </a>
         </div>
+        <nav className="shell" aria-label="Onesa policies and contact">
+          <ul className="footer-legal">
+            <li><a href="https://onesa.eu/en/contact">Contact Onesa</a></li>
+            <li><a href="https://onesa.eu/en/privacy">Privacy</a></li>
+            <li><a href="https://onesa.eu/en/impressum">Legal notice</a></li>
+            <li><a href="https://onesa.eu/en/accessibility">Accessibility</a></li>
+          </ul>
+        </nav>
       </footer>
     </>
   );

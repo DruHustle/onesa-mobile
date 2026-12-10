@@ -71,9 +71,9 @@ export function RecordForm({ title, fields, submitLabel, onSubmit, busy = false,
     {error && <p className="mw-form-error" role="alert" ref={errorTarget} tabIndex={-1}>{error}</p>}
   </form>;
 }
-export function MutationButton({ children, action, context, danger = false }: { children: ReactNode; action: () => Promise<unknown>; context: WorkspaceContext; danger?: boolean }) {
+export function MutationButton({ children, action, context, danger = false, primary = false }: { children: ReactNode; action: () => Promise<unknown>; context: WorkspaceContext; danger?: boolean; primary?: boolean }) {
   const [error, setError] = useState<string | null>(null), [pending, setPending] = useState(false);
-  return <span className="mw-action-wrap"><button className={`mw-button mw-button-secondary ${danger ? 'mw-button-danger' : ''}`} type="button" disabled={pending || context.pending} aria-busy={pending} onClick={() => {
+  return <span className="mw-action-wrap"><button className={`mw-button ${primary ? '' : 'mw-button-secondary'} ${danger ? 'mw-button-danger' : ''}`} type="button" disabled={pending || context.pending} aria-busy={pending} onClick={() => {
     if (pending) return; setPending(true); setError(null);
     void action().catch(error => setError(errorMessage(error))).finally(() => setPending(false));
   }}>{pending ? 'Working…' : children}</button>{error && <span className="mw-form-error" role="alert">{error}</span>}</span>;
