@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { api, apiResponse, ApiError, errorMessage } from './api';
 import { accountModeMatchesHost } from '../readiness.mjs';
 import { Brand, DateText, Info, Panel } from './components';
+import { pasofi } from '../pasofi';
 import { CustomerAccount, CustomerApplication, CustomerHelp, CustomerHome, CustomerPayments } from './Customer';
 import { Hardware, Trials } from './Hardware';
 import { Applications, Audit, Billing, ReadinessWorkspace, StaffHome, Support } from './Staff';
 import { createSessionDownloadScope, humanize, makeRetryKeys, mergeRecordPage, releaseRetryKeyAfterRefresh } from './helpers.mjs';
 import { browserLogoutDestination, createSessionOperationScope, StaleWorkspaceOperationError } from './session-operations.mjs';
+import { isNotConnected, notOpenCopy } from './customer-experience.mjs';
 import type { Collection, CustomerData, Item, Session, StaffData, Surface, WorkspaceContext } from './types';
 import './workspace.css';
 
@@ -86,6 +88,7 @@ function sameSurface(session: Session, surface: Surface): boolean {
 export default function WorkspaceApp({surface}:{surface:Surface}) {
   const [session,setSession]=useState<Session|null>(null),[data,setData]=useState<WorkspaceData|null>(null);
   const [refreshing,setRefreshing]=useState(true),[busy,setBusy]=useState(false),[stale,setStale]=useState(false);
+  const [notConnected,setNotConnected]=useState(false);
   const [pageError,setPageError]=useState<string|null>(null),[notice,setNotice]=useState<string|null>(null),[loadedAt,setLoadedAt]=useState<string|null>(null);
   const [loadingPages,setLoadingPages]=useState<Partial<Record<Collection,boolean>>>({});
   const [section,setSection]=useState(()=>window.location.hash.slice(1)||'home');
@@ -144,7 +147,7 @@ export default function WorkspaceApp({surface}:{surface:Surface}) {
         setPageError('Customer accounts are temporarily unavailable. Please try again later.');
         return false;
       }
-      acceptSession(next);
+      setNotConnected(false);acceptSession(next);
       if(!next.authenticated||!sameSurface(next,surface)){setStale(false);return true;}
       let snapshot=await api<WorkspaceData>(surface==='staff'?'/v1/ops/snapshot':'/v1/me',{signal:active.signal});
       if(active.signal.aborted||sequence!==requestSequence.current)return false;
@@ -168,6 +171,7 @@ export default function WorkspaceApp({surface}:{surface:Surface}) {
     } catch(error) {
       if(active.signal.aborted||sequence!==requestSequence.current)return false;
       if(error instanceof ApiError&&error.status===401)expireSession();
+      else if(!sessionRef.current&&isNotConnected(error)){setNotConnected(true);setStale(false);}
       else {
         if(error instanceof ApiError&&(error.status===403||error.code==='AUTH_PROVIDER_UNAVAILABLE')){downloadScope.current.invalidate();publishData(null);}
         setStale(true);setPageError(errorMessage(error));
@@ -202,9 +206,10 @@ export default function WorkspaceApp({surface}:{surface:Surface}) {
   const sections=surface==='staff'?staffSections.filter(item=>!item.permission||(item.permission==='billing'?staffData?.permissions.some(p=>p==='billing.read'||p==='billing.write'):staffData?.permissions.includes(item.permission))):visibleCustomerSections;
   const selected=sections.find(item=>item.key===section)??sections[0];
   useEffect(()=>{
-    document.title=`${selected.label} · Onesa Mobile ${surface==='staff'?'Operations':'Account'}`;
+    const page=session?.authenticated?selected.label:session?'Sign in':notConnected?'Not open yet':surface==='staff'?'Staff sign-in':'Sign in';
+    document.title=`${page} · Onesa Mobile ${surface==='staff'?'Operations':'Account'}`;
     if(focusHeading.current){heading.current?.focus();focusHeading.current=false;}
-  },[selected.key,selected.label,surface]);
+  },[selected.key,selected.label,surface,session,notConnected]);
   function go(next: string) {
     if(next===selected.key)return;
     focusHeading.current=true;setSection(next);window.history.pushState(null,'','#'+next);
@@ -316,29 +321,39 @@ export default function WorkspaceApp({surface}:{surface:Surface}) {
     <header className="mw-header"><div className="mw-header-inner"><Brand staff={surface==='staff'}/><div className="mw-header-actions">{authenticated&&<span className="mw-user">{session!.user!.displayName}<small>{surface==='staff'?humanize(session!.user!.role):'Customer account'}</small></span>}<a href="/" className="mw-website-link">Website</a>{authenticated&&<button type="button" className="mw-header-button" disabled={busy} onClick={()=>void logout()}>Sign out</button>}</div></div></header>
     <div className="mw-mode-strip"><div><span className="mw-mode-dot" aria-hidden="true"/>{session?.mode==='lab'?'LAB PILOT':'PRELAUNCH'}{session && <span>{workspaceLabel}</span>}<strong>Mobile service is not active</strong></div></div>
     <div className={authenticated&&content?'mw-layout':'mw-auth-layout'}>
-      {authenticated&&content&&<aside className="mw-sidebar"><nav aria-label={surface==='staff'?'Operations sections':'Account sections'}>{sections.map(item=><button type="button" key={item.key} aria-current={item.key===selected.key?'page':undefined} onClick={()=>go(item.key)}>{item.label}<span aria-hidden="true">›</span></button>)}</nav>{surface==='staff'&&session?.user?.role==='admin'&&<a href="https://account.onesa.eu/admin?product=mobile">Manage Onesa administrators</a>}<p>{surface==='staff'?'Your available tasks follow your assigned role.':'Your account, applications and support in one place.'}</p></aside>}
+      {authenticated&&content&&<aside className="mw-sidebar"><nav aria-label={surface==='staff'?'Operations sections':'Account sections'}>{sections.map(item=><button type="button" key={item.key} aria-current={item.key===selected.key?'page':undefined} onClick={()=>go(item.key)}>{item.label}<span aria-hidden="true">›</span></button>)}</nav>{surface==='staff'&&session?.user?.role==='admin'&&<a href="https://account.onesa.eu/admin?product=mobile">Manage Onesa administrators</a>}<p>{surface==='staff'?'Your available tasks follow your assigned role.':session?.mode==='lab'?'Your account, applications and support in one place.':'Your launch interest, help and account records in one place.'}</p></aside>}
       <main id="mw-main" className="mw-main" tabIndex={-1}>
-        {!session && <div className="mw-page-heading"><h1>{workspaceLabel}</h1></div>}
+        {!session && !notConnected && <div className="mw-page-heading"><h1>{workspaceLabel}</h1></div>}
         {notice&&<div className="mw-notice" role="status"><span>{notice}</span><button className="mw-dismiss" type="button" aria-label="Dismiss status message" onClick={()=>setNotice(null)}>×</button></div>}
         {pageError&&<div className="mw-error-banner" role="alert"><p>{pageError}</p><button type="button" className="mw-button mw-button-secondary" disabled={busy||refreshing} onClick={()=>void refresh()}>{refreshing?'Refreshing…':'Retry connection'}</button>{!session && <IdentityUnavailableMessage/>}</div>}
-        {!session&&!pageError&&<Loading label="Checking secure access…"/>}
+        {!session&&notConnected&&<NotOpenYet surface={surface} busy={refreshing} retry={()=>void refresh()}/>}
+        {!session&&!pageError&&!notConnected&&<Loading label="Checking secure access…"/>}
         {session&&!session.authenticated&&<SignIn session={session} surface={surface} section={section} busy={busy||refreshing} login={login}/>}
         {authenticated&&!sameSurface(session!,surface)&&<Panel title={surface==='staff'?'Staff access required':'Customer account required'}><p>This account is assigned to the {session!.user!.role==='customer'?'customer':'staff'} workspace. It cannot open this area.</p><a className="mw-button" href={session!.user!.role==='customer'?'/account/':'/internal/'}>Open your workspace</a></Panel>}
         {authenticated&&sameSurface(session!,surface)&&!data&&!pageError&&<Loading label="Loading your workspace…"/>}
         {authenticated&&content&&<>
           <label className="mw-mobile-nav"><span>Workspace section</span><select value={selected.key} onChange={event=>go(event.target.value)}>{sections.map(item=><option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
           <div className="mw-page-heading"><div><p className="mw-eyebrow">{surface==='staff'?'Operations workspace':'My Onesa Mobile'}</p><h1 ref={heading} tabIndex={-1}>{selected.label}</h1><p>{selected.description}</p></div><button type="button" className="mw-button mw-button-secondary" disabled={busy||refreshing} onClick={()=>void refresh()} aria-label="Refresh workspace">{refreshing?'Refreshing…':'Refresh'}</button></div>
-          <div className="mw-freshness"><span>{stale?'Showing previously loaded records. Refresh before saving.':'Workspace refreshed'}{loadedAt&&!stale&&<> <DateText value={loadedAt}/></>}</span><span>Network measurements: unavailable</span></div>
+          <div className="mw-freshness"><span>{stale?'Showing previously loaded records. Refresh before saving.':surface==='staff'?'Workspace refreshed':'Updated'}{loadedAt&&!stale&&<> <DateText value={loadedAt}/></>}</span>{surface==='staff'&&<span>Network measurements: unavailable</span>}</div>
           {clipped.length>0&&<Info tone="pending">Search and work queues use loaded records. More {clipped.map(kind=>collectionNames[kind].toLowerCase()).join(', ')} are available in their sections.{surface==='customer'?' Your account download includes all your records.':''}</Info>}
           {moreCollections.length>0&&<section className="mw-pagination" aria-label="Load older records">{moreCollections.map(kind=><div key={kind}><p><strong>{collectionNames[kind]}</strong><span>{collectionRows(data!,kind).length}{typeof data!.counts?.[kind]==='number'?` of ${data!.counts[kind]}`:''} loaded</span></p><button className="mw-button mw-button-secondary" type="button" disabled={busy||refreshing||stale||loadingPages[kind]} onClick={()=>void loadMore(kind)} aria-label={`Load more ${collectionNames[kind].toLowerCase()}`}>{loadingPages[kind]?'Loading…':'Load 50 more'}</button></div>)}</section>}
           {content}
         </>}
       </main>
-    </div><footer className="mw-footer"><span>Onesa Mobile · Zimbabwe pilot</span><span>Support cases are reviewed by the team. This app is not an emergency service.</span></footer>
+    </div><footer className="mw-footer"><span>Onesa Mobile · {session?.mode==='lab'?'Zimbabwe hardware pilot':'Prelaunch'}</span><span>{authenticated?(surface==='staff'?'Support cases are reviewed by the team. ':'The Onesa team answers support cases here. '):''}This app is not an emergency service.</span><nav aria-label="Onesa policies"><a href="https://onesa.eu/en/privacy">Privacy</a><a href="https://onesa.eu/en/impressum">Legal notice</a><a href="https://onesa.eu/en/accessibility">Accessibility</a></nav></footer>
   </div>;
 }
 
 function Loading({label}:{label:string}) {return <div className="mw-loading" role="status"><span className="mw-loading-dot" aria-hidden="true"/><p>{label}</p></div>;}
+function NotOpenYet({surface,busy,retry}:{surface:Surface;busy:boolean;retry:()=>void}) {
+  const copy=notOpenCopy(surface);
+  return <section className="mw-not-open" aria-labelledby="mw-not-open-title"><p className="mw-eyebrow">{surface==='staff'?'Onesa Mobile Operations':'My Onesa Mobile'}</p><h1 id="mw-not-open-title">{copy.title}</h1><p role="status">{copy.body}</p><p className="mw-secondary">{copy.next}</p>
+    <div className="mw-actions">{surface==='staff'
+      ?<a className="mw-button" href="/preview/internal/">Staff workspace introduction</a>
+      :<><a className="mw-button" href="/#demo">Explore the app preview</a><a className="mw-button mw-button-secondary" href="/#questions">Common questions</a><a className="mw-button mw-button-secondary" href={pasofi.url}>Visit PasoFi Wi-Fi</a></>}
+      <button type="button" className="mw-button mw-button-secondary" disabled={busy} aria-busy={busy} onClick={retry}>{busy?'Checking…':'Check again'}</button></div>
+  </section>;
+}
 function RegistrationLink({surface}:{surface:Surface}) {
   const audience=surface==='staff'?'admin':'user';
   return <a onClick={()=>rememberRegistration(surface)} href={'https://account.onesa.eu/register?audience='+audience+'&product=mobile&platform=web'}>{surface==='staff'?'Request administrator access':'Sign up'}</a>;
@@ -366,9 +381,9 @@ function SignIn({session,surface,section,busy,login}:{session:Session;surface:Su
   }
   return <div className="mw-sign-in"><section className="mw-sign-in-intro"><p className="mw-eyebrow">{surface==='staff'?'Onesa Mobile Operations':'My Onesa Mobile'}</p><h1>{surface==='staff'?'The work behind your network.':'Your next step, clearly.'}</h1><p>{surface==='staff'?'Manage the physical bench, review evidence and support pilot participants.':'Manage your launch preference, ask for help and find your account records.'}</p><div className="mw-sign-in-boundary"><strong>Prelaunch workspace</strong><span>No mobile line or satellite entitlement is activated by signing in.</span></div></section>
     <Panel title={surface==='staff'?'Staff sign-in':'Customer sign-in'} hint={session.authMode==='lab'?'Isolated lab accounts':undefined}>
-      {session.ssoAvailable&&<div className="mw-sso"><a className="mw-button" href={`/api/v1/auth/onesa/start?${startQuery}`}>Sign in</a><p className="mw-secondary">{surface==='customer' && session.signupAvailable===true
+      {session.ssoAvailable&&<div className="mw-sso"><a className="mw-button" href={`/api/v1/auth/onesa/start?${startQuery}`}>Sign in</a><p className="mw-secondary">{surface==='customer'&&<>New to Onesa? </>}{surface==='customer' && session.signupAvailable===true
         ? <a href={`/api/v1/auth/onesa/start?${signupQuery}`}>Sign up</a>
-        : <RegistrationLink surface={surface}/>}</p></div>}
+        : <RegistrationLink surface={surface}/>}{surface==='customer'&&<>. One Onesa account works across Onesa products, including PasoFi Wi-Fi.</>}</p></div>}
       {session.authMode==='lab'?<><Info>Use the pilot credentials supplied to you. These are lab accounts; do not enter a password from another service.{surface==='staff'?' Staff access also needs an authenticator code.':''}</Info><form className="mw-form mw-login-form" aria-label={`${surface==='staff'?'Staff':'Customer'} sign-in`} onSubmit={event=>void submit(event)}><fieldset disabled={busy||sending}><legend className="mw-visually-hidden">Pilot sign-in</legend>
         <label htmlFor="mw-username"><span>Lab username</span><input id="mw-username" name="username" autoComplete="username" required maxLength={254} autoCapitalize="none" spellCheck={false}/></label>
         <label htmlFor="mw-password"><span>Lab password</span><input id="mw-password" name="password" type="password" autoComplete="current-password" required maxLength={256}/></label>

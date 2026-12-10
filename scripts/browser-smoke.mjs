@@ -423,7 +423,7 @@ try {
   });
   await login(expiryPage,accounts.customer,'customer');
   await section(expiryPage,'help','Help & support');
-  await openDetails(expiryPage,'Create a support case');
+  await openDetails(expiryPage,'Write to the team');
   const queuedForm=expiryPage.getByRole('form',{name:'Create support case',exact:true});
   await queuedForm.getByLabel('What is this about?',{exact:false}).selectOption('other');
   await queuedForm.getByLabel('Short description',{exact:false}).fill('Synthetic queued response');
@@ -442,7 +442,7 @@ try {
   await expiryPage.evaluate(()=>window.__releaseQueuedMutation());
   await expiredSignIn.locator('button[type="submit"][aria-busy="false"]').waitFor();
   assert.equal(sessionReads,readsAtExpiry,'a completed stale mutation must not refresh and restore the old session');
-  assert.equal(await expiryPage.getByText('Support case saved. Follow its progress below.',{exact:true}).count(),0);
+  assert.equal(await expiryPage.getByText('Sent to the Onesa team. Their replies appear in your support cases below.',{exact:true}).count(),0);
   record('a completed mutation delivered after client expiry cannot restore private data or show a stale success');
   await expiryContext.close();
 
@@ -489,7 +489,7 @@ try {
   ]) {
     const outageContext = await context(locale);
     const outagePage = await outageContext.newPage();
-    await outagePage.route('**/api/v1/session', route => route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'BACKEND_NOT_CONNECTED',message:'Synthetic temporary outage'}})}));
+    await outagePage.route('**/api/v1/session', route => route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'UPSTREAM_UNAVAILABLE',message:'Synthetic temporary outage'}})}));
     await outagePage.goto(origin + path);
     const main = outagePage.getByRole('main');
     await main.getByRole('heading', {name:heading, level:1, exact:true}).waitFor();
@@ -513,6 +513,31 @@ try {
     await outageContext.close();
   }
   record('customer and staff outages name their workspaces, reflow and recover through keyboard Retry');
+
+  // A website published before its API is connected is a planned state, not an
+  // error: it explains what is coming, offers useful next steps and can recheck.
+  for (const [surface, path, heading, links] of [
+    ['Customer', '/account/', 'Customer accounts open soon', ['Explore the app preview','Common questions','Visit PasoFi Wi-Fi']],
+    ['Staff', '/internal/', 'Staff operations aren’t connected yet', ['Staff workspace introduction']],
+  ]) {
+    const pendingContext = await context('en-GB');
+    const pendingPage = await pendingContext.newPage();
+    await pendingPage.route('**/api/v1/session', route => route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'BACKEND_NOT_CONNECTED',message:'Synthetic service not connected'}})}));
+    await pendingPage.goto(origin + path);
+    const main = pendingPage.getByRole('main');
+    await main.getByRole('heading', {name:heading, level:1, exact:true}).waitFor();
+    assert.equal(await main.getByRole('heading', {level:1}).count(), 1);
+    assert.equal(await main.getByRole('alert').count(), 0, 'a planned not-connected state is not presented as an error');
+    assert.equal(await main.getByText('Synthetic service not connected', {exact:true}).count(), 0);
+    for (const name of links) await main.getByRole('link', {name, exact:true}).waitFor();
+    assert.equal(await pendingPage.title(), 'Not open yet · Onesa Mobile ' + (surface === 'Staff' ? 'Operations' : 'Account'));
+    await assertLayout(pendingPage, surface.toLowerCase()+'-not-connected');
+    await pendingPage.unroute('**/api/v1/session');
+    await main.getByRole('button', {name:'Check again', exact:true}).click();
+    await main.getByRole('form', {name:surface+' sign-in', exact:true}).waitFor();
+    await pendingContext.close();
+  }
+  record('a website without its connected API explains what is coming, links onward and rechecks into sign-in');
 
   // Clear the authenticated workspace through its actual sign-out control.
   await section(staffPage,'hardware','Sites & equipment');

@@ -73,7 +73,7 @@ p {
 h2,
 h3 {
   line-height: 1.2;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.02em;
 }
 h2 {
   font-size: clamp(1.6rem, 3vw, 2.35rem);
@@ -273,7 +273,7 @@ em {
 .hero h1 {
   font-size: clamp(3rem, 5.6vw, 5rem);
   line-height: 1.04;
-  letter-spacing: -0.065em;
+  letter-spacing: -0.035em;
   font-weight: 700;
   margin-bottom: 23px;
 }
@@ -804,6 +804,21 @@ footer {
   line-height: 1.6;
   margin: 0;
 }
+.footer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  padding-block: 0 24px;
+  margin: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+.footer-legal a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: #e0eada;
+}
 .footer-inner > a:last-child {
   display: inline-flex;
   align-items: center;
@@ -856,7 +871,10 @@ footer {
   font-weight: 700;
 }
 .workspace-nav button > span {
-  width: 16px;
+  flex: none;
+  min-width: 2.2ch;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 .workspace-nav p {
@@ -950,6 +968,9 @@ dt {
 }
 .network-card .text-link {
   font-size: 0.875rem;
+}
+.network-card dt {
+  color: #44574f;
 }
 .activity-card {
   margin-top: 17px;

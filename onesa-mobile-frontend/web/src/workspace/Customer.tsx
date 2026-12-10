@@ -2,6 +2,7 @@ import type { CustomerData, Item, WorkspaceContext } from './types';
 import { DateText, Details, Empty, Info, Money, MutationButton, Notes, options, Panel, Pill, RecordForm, RecordMeta, type Field } from './components';
 import { pasofi } from '../pasofi';
 import { applicationState, humanize, customerApplications } from './helpers.mjs';
+import { categoryName, customerQuestions, customerStatus, onesaAccountClosureUrl, onesaAccountUrl, overviewFacts, requestName, supportCategories } from './customer-experience.mjs';
 
 export const planOptions = [{value:'everyday',label:'Everyday — concept'}, {value:'reach',label:'Reach — concept'}, {value:'family-farm',label:'Family & Farm — concept'}];
 export const planName = (id: unknown) => planOptions.find(p=>p.value===id)?.label.replace(' — concept','') ?? 'Not selected';
@@ -18,23 +19,22 @@ function applicationFields(item?:Item):Field[] {
 function applicationPayload(values:Record<string,string>) {
   return {displayName:values.displayName,area:values.area,planId:values.planId,simFormat:values.simFormat,deviceModel:values.deviceModel,consentToPilot:values.consentToPilot==='true'};
 }
-function LaunchInterestPreference({ data, context }: { data: CustomerData; context: WorkspaceContext }) {
+function LaunchInterestPreference({ data, context, go }: { data: CustomerData; context: WorkspaceContext; go:(section:string)=>void }) {
   const interest = data.launchInterest;
   const registered = interest?.state === 'registered';
-  return <Panel title="Your launch interest" hint={context.mode === 'lab' ? 'Lab preference' : undefined}>
+  return <Panel title="Your launch interest" hint={context.mode === 'lab' ? 'Lab preference' : 'Free'} className="mw-launch">
+    <p className="mw-launch-state" data-state={registered ? 'registered' : 'open'}>{registered ? 'You’re registered' : interest ? 'Withdrawn' : 'Not registered yet'}{interest && <span className="mw-secondary"> · <DateText value={interest.updatedAt}/></span>}</p>
     <p>{registered
-      ? 'Your interest in Onesa Mobile in Zimbabwe is registered. You can withdraw it at any time.'
-      : 'Tell Onesa you’re interested in mobile service in Zimbabwe. Your account preference helps the team plan the launch.'}</p>
-    <p className="mw-secondary">Registering is free. SIM reservations, subscriptions and payments are closed while service is being prepared.</p>
-    {interest && <p className="mw-secondary">
-      {registered ? 'Registered' : 'Withdrawn'} <DateText value={interest.updatedAt}/>
-    </p>}
-    <MutationButton context={context} action={() => context.mutate(
+      ? 'Thank you. Onesa uses registered interest to decide where and when to launch mobile service in Zimbabwe. You can withdraw at any time.'
+      : 'Tell Onesa you want mobile service in Zimbabwe. It’s free, takes one tap and helps the team decide where to launch first.'}</p>
+    <p className="mw-secondary">Registering doesn’t reserve a plan, number or SIM, and nothing is charged. Plans, SIMs and payments open only after launch approval.</p>
+    <div className="mw-actions"><MutationButton primary={!registered} context={context} action={() => context.mutate(
       '/v1/account/launch-interest',
       { interested: !registered, revision: interest?.revision ?? 0 },
       'POST',
       registered ? 'Your launch interest has been withdrawn.' : 'Your launch interest has been registered.',
     )}>{registered ? 'Withdraw interest' : 'Register my interest'}</MutationButton>
+    <button type="button" className="mw-button mw-button-secondary" onClick={()=>go('help')}>Questions about the launch</button></div>
   </Panel>;
 }
 export function CustomerHome({ data, context, go }: { data:CustomerData;context:WorkspaceContext;go:(section:string)=>void }) {
@@ -43,12 +43,12 @@ export function CustomerHome({ data, context, go }: { data:CustomerData;context:
   const showLaunchInterest=data.status.capabilities?.launchInterest===true && data.launchInterest!==undefined;
   const openCases=data.tickets.filter(t=>t.status!=='resolved').length;
   return <div className="mw-stack">
-    <div className="mw-summary-band"><div><span>Mobile service</span><strong>Not activated</strong></div><div><span>Plan concept</span><strong>{planName(application?.planId)}</strong></div><div><span>Usage</span><strong>Not available</strong></div><div><span>{data.counts?.tickets>data.tickets.length?'Open cases shown':'Open support cases'}</span><strong>{openCases}</strong></div></div>
-    {showLaunchInterest && <LaunchInterestPreference data={data} context={context}/>}
+    <div className="mw-summary-band">{overviewFacts({mode:context.mode,launchInterestState:data.launchInterest?.state,planName:planName(application?.planId),openCases,casesClipped:data.counts?.tickets>data.tickets.length}).map(fact=><div key={fact.label}><span>{fact.label}</span><strong>{fact.value}</strong></div>)}</div>
+    {showLaunchInterest && <LaunchInterestPreference data={data} context={context} go={go}/>}
     {(application || applicationsOpen || !showLaunchInterest) && <Panel title="Your next step"><div className="mw-record-line"><div><h3>{!application&&!applicationsOpen?'Applications are not open':String(state)}</h3><p>{!application&&!applicationsOpen?'Onesa is preparing the service. You can ask the team about availability from Help & support.':String(next)}</p></div><button type="button" className="mw-button" onClick={()=>go(application||applicationsOpen?'application':'help')}>{application?'View application':applicationsOpen?'Start pilot application':'Ask about availability'}</button></div>{Boolean(application?.reviewNote)&&<Info tone="pending">Review note: {String(application?.reviewNote)}</Info>}</Panel>}
     <div className="mw-columns"><Panel title="Connection status"><p>No host-confirmed mobile line or usage measurements are available for this account.</p><dl className="mw-definition-list"><div><dt>Terrestrial mobile</dt><dd>Awaiting host integration</dd></div><div><dt>Direct-to-cell satellite</dt><dd>Awaiting provider agreement</dd></div><div><dt>Last network measurement</dt><dd>{data.network.lastMeasuredAt?<DateText value={data.network.lastMeasuredAt}/>:<>None received</>}</dd></div></dl><p className="mw-secondary">{pasofi.introduction} {pasofi.status} <a href={pasofi.url}>Visit PasoFi Wi-Fi</a>.</p></Panel>
-      <Panel title="Help when you need it"><p>{context.mode === 'lab' ? 'Track a question or request help with your application, phone, coverage or a test payment.' : 'Ask about your account or service availability and follow replies from the Onesa team.'}</p><button className="mw-button mw-button-secondary" type="button" onClick={()=>go('help')}>Open support</button>{data.tickets[0]&&<div className="mw-recent-item"><strong>{String(data.tickets[0].subject)}</strong><Pill value={data.tickets[0].status}/><span>Updated <DateText value={data.tickets[0].updatedAt}/></span></div>}</Panel></div>
-    <Info>{context.mode==='lab'?'Lab records are saved to this pilot workspace. Use test details only.':'Onesa is preparing the service. Commercial sales and network activation are unavailable.'}</Info>
+      <Panel title="Help when you need it"><p>{context.mode === 'lab' ? 'Track a question or request help with your application, phone, coverage or a test payment.' : 'Find quick answers about the launch, or ask the Onesa team and follow their replies here.'}</p><button className="mw-button mw-button-secondary" type="button" onClick={()=>go('help')}>Get help</button>{data.tickets[0]&&<div className="mw-recent-item"><strong>{String(data.tickets[0].subject)}</strong><Pill value={data.tickets[0].status}>{customerStatus(data.tickets[0].status)}</Pill><span>Updated <DateText value={data.tickets[0].updatedAt}/></span></div>}</Panel></div>
+    {context.mode==='lab'&&<Info>Lab records are saved to this pilot workspace. Use test details only.</Info>}
   </div>;
 }
 export function CustomerApplication({ data, context }: {data:CustomerData;context:WorkspaceContext}) {
@@ -75,21 +75,28 @@ export function CustomerPayments({ data,context }: {data:CustomerData;context:Wo
     </Panel>
   </div>;
 }
+function CommonQuestions() {
+  return <Panel title="Common questions"><div className="mw-faq">{customerQuestions.map(item=><Details key={item.question} label={item.question}><p>{item.answer}</p></Details>)}</div></Panel>;
+}
 export function CustomerHelp({ data,context }: {data:CustomerData;context:WorkspaceContext}) {
-  return <div className="mw-stack"><Panel title="Ask for help"><Details label="Create a support case" open={data.tickets.length===0}><RecordForm title="Create support case" busy={context.pending} submitLabel="Save support case" fields={[
-    {name:'category',label:'What is this about?',type:'select',options:options(['registration','sim','coverage','billing','other'])},
+  const returning=data.tickets.length>0;
+  return <div className="mw-stack">{!returning&&<CommonQuestions/>}<Panel title="Ask the Onesa team"><Details label="Write to the team" open={!returning}><RecordForm title="Create support case" busy={context.pending} submitLabel="Send to the team" fields={[
+    {name:'category',label:'What is this about?',type:'select',options:supportCategories(context.mode)},
     {name:'subject',label:'Short description',maxLength:100}, {name:'message',label:'How can the team help?',type:'textarea'},
-  ]} onSubmit={v=>context.mutate('/v1/support/tickets',{category:v.category,subject:v.subject,message:v.message},'POST','Support case saved. Follow its progress below.')}><p className="mw-secondary">Do not include passwords, SIM secrets, identity-document numbers or payment-card details.</p></RecordForm></Details></Panel>
-    <Panel title="Your support cases" hint={`${data.tickets.length} shown`}>{data.tickets.length?<div className="mw-record-list">{data.tickets.map(ticket=><article className="mw-record" key={ticket.id}><div className="mw-record-line"><h3>{String(ticket.subject)}</h3><Pill value={ticket.status}/></div><p>{String(ticket.message)}</p><Details label={`Conversation: ${String(ticket.subject)}`}><Notes items={ticket.notes}/><RecordForm title={`Reply to ${String(ticket.subject)}`} busy={context.pending} submitLabel="Send reply" fields={[{name:'message',label:'Your reply',type:'textarea'}]} onSubmit={v=>context.mutate(`/v1/support/tickets/${ticket.id}/replies`,{revision:ticket.revision,message:v.message},'POST','Reply saved. The case is open for the team.')}/><RecordMeta item={ticket}/></Details></article>)}</div>:<Empty>Your support cases will appear here after you create one.</Empty>}</Panel>
+  ]} onSubmit={v=>context.mutate('/v1/support/tickets',{category:v.category,subject:v.subject,message:v.message},'POST','Sent to the Onesa team. Their replies appear in your support cases below.')}><p className="mw-secondary">Replies appear on this page; Onesa doesn’t send email updates for support cases yet. Don’t include passwords, SIM details, identity-document numbers or card details.</p></RecordForm></Details></Panel>
+    <Panel title="Your support cases" hint={`${data.tickets.length} shown`}>{data.tickets.length?<div className="mw-record-list">{data.tickets.map(ticket=><article className="mw-record" key={ticket.id}><div className="mw-record-line"><div><h3>{String(ticket.subject)}</h3><p className="mw-secondary">{categoryName(ticket.category)} · Updated <DateText value={ticket.updatedAt}/></p></div><Pill value={ticket.status}>{customerStatus(ticket.status)}</Pill></div><p>{String(ticket.message)}</p><Details label={`Conversation: ${String(ticket.subject)}`} open={Array.isArray(ticket.notes)&&ticket.notes.length>0&&ticket.status!=='resolved'}><Notes items={ticket.notes}/><RecordForm title={`Reply to ${String(ticket.subject)}`} busy={context.pending} submitLabel="Send reply" fields={[{name:'message',label:'Your reply',type:'textarea'}]} onSubmit={v=>context.mutate(`/v1/support/tickets/${ticket.id}/replies`,{revision:ticket.revision,message:v.message},'POST','Reply sent. The case is open for the team again.')}/><RecordMeta item={ticket}/></Details></article>)}</div>:<Empty>No support cases yet. Questions you send to the team appear here with their replies.</Empty>}</Panel>
+    {returning&&<CommonQuestions/>}
   </div>;
 }
 export function CustomerAccount({ data,context }: {data:CustomerData;context:WorkspaceContext}) {
-  return <div className="mw-stack"><Panel title="Account details"><dl className="mw-definition-list"><div><dt>Signed in as</dt><dd>{context.user.displayName}</dd></div><div><dt>Identity</dt><dd>{context.user.source==='onesa'?'account settings':'Isolated lab account'}</dd></div><div><dt>Account reference</dt><dd className="mw-reference">{context.user.subject}</dd></div></dl><MutationButton context={context} action={()=>context.download('/v1/me/export','onesa-mobile-account.json')}>Download my account records</MutationButton></Panel>
-    <Panel title="Service and privacy requests"><p>The team reviews requests to correct your information or close your account. For a question about a mobile service, open a support case.</p><Details label="Create an account request"><RecordForm title="Create account request" busy={context.pending} submitLabel="Save request" fields={[
-      {name:'type',label:'Request type',type:'select',options:[{value:'data_correction',label:'Correct account information'},{value:'account_closure',label:'Request account closure'},...(context.mode==='lab'?[{value:'sim_replacement',label:'Ask about SIM replacement'},{value:'number_porting',label:'Ask about moving a number'}]:[])],wide:true},
+  return <div className="mw-stack"><Panel title="Account details"><dl className="mw-definition-list"><div><dt>Signed in as</dt><dd>{context.user.displayName}</dd></div><div><dt>Sign-in</dt><dd>{context.user.source==='onesa'?'Onesa account':'Isolated lab account'}</dd></div><div><dt>Account reference</dt><dd className="mw-reference">{context.user.subject}</dd></div></dl><p className="mw-secondary">Your download includes your launch preference, support cases, requests and any pilot records, as a JSON file.</p><MutationButton context={context} action={()=>context.download('/v1/me/export','onesa-mobile-account.json')}>Download my account records</MutationButton>
+      {context.user.source==='onesa'&&<div className="mw-account-links"><a href={onesaAccountUrl}>Manage your Onesa account</a><a href={onesaAccountClosureUrl}>Delete your Onesa account</a></div>}
+      {context.user.source==='onesa'&&<p className="mw-secondary">Your name, email, password and sign-in security are managed in Onesa Account. Deleting your Onesa account affects every Onesa product; Onesa Account asks you to confirm.</p>}</Panel>
+    <Panel title="Service and privacy requests"><p>Ask the team to correct your information or close your Onesa Mobile account. For questions about the service, use Help & support.</p><Details label="Create an account request"><RecordForm title="Create account request" busy={context.pending} submitLabel="Send request" fields={[
+      {name:'type',label:'Request type',type:'select',options:[{value:'data_correction',label:requestName('data_correction')},{value:'account_closure',label:requestName('account_closure')},...(context.mode==='lab'?[{value:'sim_replacement',label:requestName('sim_replacement')},{value:'number_porting',label:requestName('number_porting')}]:[])],wide:true},
       {name:'detail',label:'What should the team review?',type:'textarea'},
-    ]} onSubmit={v=>context.mutate('/v1/account/requests',{type:v.type,detail:v.detail},'POST','Request saved for staff review.')}/></Details>
-      {data.requests.length?<div className="mw-record-list">{data.requests.map(request=><article className="mw-record" key={request.id}><div className="mw-record-line"><h3>{humanize(request.type)}</h3><Pill value={request.status}/></div><p>{String(request.detail)}</p>{Boolean(request.responseNote)&&<Info>Staff response: {String(request.responseNote)}</Info>}<p className="mw-secondary">Updated <DateText value={request.updatedAt}/></p></article>)}</div>:<Empty>No account requests have been recorded.</Empty>}
+    ]} onSubmit={v=>context.mutate('/v1/account/requests',{type:v.type,detail:v.detail},'POST','Request sent. The team’s response will appear here.')}/></Details>
+      {data.requests.length?<div className="mw-record-list">{data.requests.map(request=><article className="mw-record" key={request.id}><div className="mw-record-line"><h3>{requestName(request.type)}</h3><Pill value={request.status}>{customerStatus(request.status)}</Pill></div><p>{String(request.detail)}</p>{Boolean(request.responseNote)&&<Info>Staff response: {String(request.responseNote)}</Info>}<p className="mw-secondary">Updated <DateText value={request.updatedAt}/></p></article>)}</div>:<Empty>No account requests have been recorded.</Empty>}
     </Panel>
   </div>;
 }

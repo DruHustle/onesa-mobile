@@ -48,6 +48,22 @@ import {
   type Credential,
   type Item,
 } from "./src/api";
+import {
+  categoryName,
+  customerQuestions,
+  customerStatus,
+  isNotConnected,
+  launchInterestStatus,
+  noteAuthor,
+  notOpenCopy,
+  onesaAccountClosureUrl,
+  onesaAccountUrl,
+  requestName,
+  requestTypes,
+  supportCategories,
+  formatDay,
+  formatWhen,
+} from "./src/customer-experience";
 import { AccountReadTracker, activePilotApplication, activePilotApplications, canEditPilotApplication, isAccountSnapshot, isPublicAccountApi, isSessionDiscovery, launchInterestChange, sessionRemainingMs } from "./src/account-state";
 import {
   BrandMark,
@@ -167,6 +183,29 @@ function Choice({
     </View>
   );
 }
+function CommonQuestions() {
+  const [open, setOpen] = useState<number | null>(null);
+  return (
+    <Card>
+      <Text accessibilityRole="header" style={styles.cardHeading}>Common questions</Text>
+      {customerQuestions.map((item, index) => (
+        <View key={item.question} style={local.question}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={item.question}
+            accessibilityState={{ expanded: open === index }}
+            onPress={() => setOpen(open === index ? null : index)}
+            style={local.questionButton}
+          >
+            <Text style={[styles.strongBody, local.questionText]}>{item.question}</Text>
+            <Text style={local.questionMark}>{open === index ? "\u2212" : "+"}</Text>
+          </Pressable>
+          {open === index ? <Text style={styles.body}>{item.answer}</Text> : null}
+        </View>
+      ))}
+    </Card>
+  );
+}
 function MobileAccount({ openPreview }: { openPreview: () => void }) {
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>("Home"),
@@ -182,7 +221,8 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
     [cached, setCached] = useState<Record<string, unknown> | null>(null),
     [lastFetched, setLastFetched] = useState(""),
     [stale, setStale] = useState(false),
-    [discoveryUnavailable, setDiscoveryUnavailable] = useState(false);
+    [discoveryUnavailable, setDiscoveryUnavailable] = useState(false),
+    [notOpen, setNotOpen] = useState(false);
   const [cleanupRequired, setCleanupRequired] = useState(false),
     [clearingStorage, setClearingStorage] = useState(false),
     [storageRetry, setStorageRetry] = useState(0);
@@ -409,7 +449,8 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
         setStale(true);
         if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
           const cleared = await clearLocal();
-          if (!cleared.isCurrent()) return;
+          if (cleared.isCurrent()) setNotice("Your session has ended. Sign in again to continue.");
+          return;
         }
         setError(
           e instanceof Error ? e.message : "Unable to refresh your account.",
@@ -451,6 +492,7 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
     setAuthMode(null);
     setSsoAvailable(false);
     setDiscoveryUnavailable(false);
+    setNotOpen(false);
     setLoading(true);
     void (async () => {
       if (!base) {
@@ -464,7 +506,7 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
           key = "onesa.mobile.v1." + hash.slice(0, 24);
         operation.assertCurrent();
         setStorageKey(key);
-        let discoveryProblem = "";
+        let discoveryProblem = "", notConnected = false;
         const [[stored, previous], discovered] = await inSession(operation, () =>
           Promise.all([
             privateStorage.read(operation, [
@@ -477,6 +519,7 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
               "/v1/session",
               { signal: operation.signal },
             ).catch(e => {
+              notConnected = isNotConnected(e);
               discoveryProblem = e instanceof Error ? e.message : "The account service could not be reached.";
               return null;
             }),
@@ -515,9 +558,12 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
         }
         if (!session) {
           setDiscoveryUnavailable(true);
-          setError(
-            discoveryProblem || "The sign-in service returned an unreadable response. Retry the connection.",
-          );
+          // A deployment without its account API is a planned state, not a failure.
+          if (notConnected) setNotOpen(true);
+          else
+            setError(
+              discoveryProblem || "The sign-in service returned an unreadable response. Retry the connection.",
+            );
         }
       } catch (e) {
         if (operation.isCurrent()) {
@@ -947,11 +993,115 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
   const canEdit = canEditPilotApplication(account, application, credential);
   const pilot = account ? account.status.mode === "lab" : credential?.user.source === "lab";
   const interestChange = launchInterestChange(account, credential);
+  const interest = launchInterestStatus(account?.launchInterest);
+  const changeInterest = (change: { interested: boolean; revision: number }) =>
+    void run(operation => mutate(
+      operation,
+      "/v1/account/launch-interest",
+      change,
+      change.interested ? "You\u2019re registered. We\u2019ll keep your interest on record until you withdraw it." : "Your launch interest was withdrawn.",
+    ));
   const writesBlocked = busy || loading || stale || !account || cleanupRequired;
   const changeTab = (next: Tab) => {
     if (next === "Application" && application && canEdit && applicationDraftId.current !== application.id) beginCorrection();
     else setTab(next);
   };
+  // Returning customers see their cases (and the team's replies) before a new form.
+  const returningSupport = Boolean(account?.tickets.length);
+  const renderSupportCases = () => (
+    <>
+      <SectionHeading>Your support cases</SectionHeading>
+      {!account?.tickets.length ? (
+        <Text style={styles.body}>
+          {account
+            ? "No support cases yet. Questions you send to the team appear here with their replies."
+            : "Refresh your account to load support cases."}
+        </Text>
+      ) : (
+        account.tickets.map((ticket) => (
+          <Card key={ticket.id}>
+            <View style={styles.cardTitleRow}>
+              <Text style={styles.cardHeading}>
+                {String(ticket.subject)}
+              </Text>
+              <Tag tone={ticket.status === "resolved" ? "green" : "neutral"}>{customerStatus(ticket.status).toUpperCase()}</Tag>
+            </View>
+            <Text style={styles.small}>
+              {categoryName(ticket.category)} · Updated {formatDay(String(ticket.updatedAt))}
+            </Text>
+            <Text style={styles.body}>{String(ticket.message)}</Text>
+            {Array.isArray(ticket.notes)
+              ? (
+                  ticket.notes as {
+                    text: string;
+                    authorRole: string;
+                    at: string;
+                  }[]
+                ).map((note, index) => (
+                  <View key={index} style={local.reply}>
+                    <Text style={styles.strongBody}>
+                      {noteAuthor(note.authorRole)}
+                      <Text style={styles.small}> · {formatWhen(note.at)}</Text>
+                    </Text>
+                    <Text style={styles.body}>{note.text}</Text>
+                  </View>
+                ))
+              : null}
+            {replyId === ticket.id ? (
+              <>
+                <Field
+                  label="Your reply"
+                  value={reply}
+                  onChange={setReply}
+                  multiline
+                  disabled={busy}
+                />
+                <Button
+                  disabled={writesBlocked || !reply.trim()}
+                  onPress={() =>
+                    void run(async (operation) => {
+                      await mutate(
+                        operation,
+                        "/v1/support/tickets/" +
+                          ticket.id +
+                          "/replies",
+                        { revision: ticket.revision, message: reply },
+                        "Reply sent. The case is open for the team again.",
+                      );
+                      operation.assertCurrent();
+                      setReply("");
+                      setReplyId(null);
+                    })
+                  }
+                >
+                  Send reply
+                </Button>
+              </>
+            ) : (
+              <Button
+                secondary
+                onPress={() => {
+                  setReplyId(ticket.id);
+                  setReply("");
+                }}
+              >
+                Reply to this case
+              </Button>
+            )}
+          </Card>
+        ))
+      )}
+      {account?.cursors?.tickets ? (
+        <Button
+          secondary
+          disabled={busy}
+          onPress={() => loadMore("tickets")}
+        >
+          Load older cases
+        </Button>
+      ) : null}
+    </>
+  );
   return (
     <SafeAreaView style={styles.root} edges={["top", "left", "right"]}>
       <StatusBar style="dark" />
@@ -1036,11 +1186,13 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
           <>
             <SectionHeading>Your mobile account</SectionHeading>
             <Card>
-              <Text style={styles.body}>
-                {authMode === "lab"
-                  ? "Review your pilot application and get help from the team."
-                  : "Manage your launch interest, get help and see your account records."}
-              </Text>
+              {notOpen ? null : (
+                <Text style={styles.body}>
+                  {authMode === "lab"
+                    ? "Review your pilot application and get help from the team."
+                    : "Manage your launch interest, get help and see your account records."}
+                </Text>
+              )}
               {configuration.error ? (
                 <Text style={styles.body}>{configuration.error}</Text>
               ) : null}
@@ -1049,6 +1201,14 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
                   Account access is not configured for this build. You can
                   explore the product preview.
                 </Text>
+              ) : notOpen ? (
+                <>
+                  <Text accessibilityRole="header" style={styles.cardHeading}>{notOpenCopy.title}</Text>
+                  <Text accessibilityLiveRegion="polite" style={styles.body}>{notOpenCopy.body}</Text>
+                  <Text style={styles.small}>{notOpenCopy.next}</Text>
+                  <Button onPress={openPreview} disabled={cleanupRequired}>Explore the app preview</Button>
+                  <Button secondary disabled={busy || loading || cleanupRequired} onPress={() => setStorageRetry(value => value + 1)}>{loading ? "Checking\u2026" : "Check again"}</Button>
+                </>
               ) : discoveryUnavailable ? (
                 <>
                   <Text style={styles.body}>Account access could not be checked. Retry the connection when you are ready.</Text>
@@ -1101,19 +1261,22 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
                   ) : null}
                 </>
               )}
-              {(!base || discoveryUnavailable || (!loading && authMode !== "lab")) && (
+              {!notOpen && (!base || discoveryUnavailable || (!loading && authMode !== "lab")) && (
                 <>
                   <Button secondary onPress={()=>register("user")}>Sign up</Button>
                 </>
               )}
-              <Button
-                secondary
-                onPress={openPreview}
-                disabled={cleanupRequired}
-              >
-                Explore without signing in
-              </Button>
+              {notOpen ? null : (
+                <Button
+                  secondary
+                  onPress={openPreview}
+                  disabled={cleanupRequired}
+                >
+                  Explore without signing in
+                </Button>
+              )}
             </Card>
+            {notOpen ? <CommonQuestions /> : null}
             <PasofiCard />
           </>
         ) : (
@@ -1126,7 +1289,7 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
                 <Card>
                   <View style={styles.cardTitleRow}>
                     <Text style={styles.cardHeading}>Your service</Text>
-                    <Tag tone="amber">NOT PROVISIONED</Tag>
+                    <Tag tone="amber">{pilot ? "NOT PROVISIONED" : "NOT AVAILABLE YET"}</Tag>
                   </View>
                   {pilot ? (
                     <>
@@ -1160,10 +1323,10 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
                   <Text style={styles.small}>
                     {lastFetched
                       ? "Account checked " +
-                        new Date(lastFetched).toLocaleString()
+                        formatWhen(lastFetched)
                       : cached
                         ? "Saved account information from " +
-                          new Date(String(cached.savedAt)).toLocaleString() +
+                          formatWhen(String(cached.savedAt)) +
                           ". Reconnect to refresh."
                         : "Waiting for the account service."}
                   </Text>
@@ -1179,7 +1342,6 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
                     Refresh account
                   </Button>
                 </Card>
-                <PasofiCard />
                 {pilot ? (
                   <Card>
                     <SectionHeading>Next step</SectionHeading>
@@ -1218,17 +1380,24 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
                   </Card>
                 ) : (
                   <Card>
-                    <SectionHeading>Launch interest</SectionHeading>
-                    <Text style={styles.body}>
-                      {!interestChange
-                        ? "Check availability and get help with your launch interest."
-                        : interestChange.interested
-                          ? "Record your interest in future Onesa Mobile service for free."
-                          : "Your interest is registered. You can withdraw it at any time."}
+                    <View style={styles.cardTitleRow}>
+                      <Text accessibilityRole="header" style={styles.cardHeading}>Launch interest</Text>
+                      <Tag tone={interest.registered ? "green" : "amber"}>{interest.registered ? "REGISTERED" : "FREE"}</Tag>
+                    </View>
+                    <DetailRow label="Status" value={account ? interest.label : "Waiting for refresh"} />
+                    {account && interest.since ? <DetailRow label="Last changed" value={formatDay(interest.since)} /> : null}
+                    <Text style={styles.small}>
+                      Registering is free. It doesn’t reserve a plan, number or SIM, and you can withdraw at any time.
                     </Text>
-                    <Button onPress={() => changeTab("Application")}>View launch interest</Button>
+                    {interestChange ? (
+                      <Button secondary={!interestChange.interested} disabled={writesBlocked} onPress={() => changeInterest(interestChange)}>
+                        {interestChange.interested ? "Register my interest" : "Withdraw my interest"}
+                      </Button>
+                    ) : null}
+                    <Button secondary onPress={() => changeTab("Help")}>Questions about the launch</Button>
                   </Card>
                 )}
+                <PasofiCard />
                 <Card>
                   <SectionHeading>
                     Connectivity, clearly explained
@@ -1260,17 +1429,12 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
                         account?.launchInterest?.state === "registered" ? "Registered"
                           : account?.launchInterest?.state === "withdrawn" ? "Withdrawn" : "Not registered"
                       } />
-                      {account?.launchInterest ? <DetailRow label="Last changed" value={new Date(account.launchInterest.updatedAt).toLocaleString()} /> : null}
+                      {account?.launchInterest ? <DetailRow label="Last changed" value={formatWhen(account.launchInterest.updatedAt)} /> : null}
                       <Text style={styles.small}>You can change this preference at any time.</Text>
                       <Button
                         secondary={!interestChange.interested}
                         disabled={writesBlocked}
-                        onPress={() => void run(operation => mutate(
-                          operation,
-                          "/v1/account/launch-interest",
-                          interestChange,
-                          interestChange.interested ? "Your launch interest was registered." : "Your launch interest was withdrawn.",
-                        ))}
+                        onPress={() => changeInterest(interestChange)}
                       >
                         {interestChange.interested ? "Register my interest" : "Withdraw my interest"}
                       </Button>
@@ -1280,7 +1444,7 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
                       {account ? "Launch interest is unavailable for this account." : "Refresh your account to see your launch interest."}
                     </Text>
                   )}
-                  <Button secondary onPress={() => setTab("Help")}>Ask about availability</Button>
+                  <Button secondary onPress={() => setTab("Help")}>Questions about the launch</Button>
                 </Card>
               </>
             ) : null}
@@ -1377,29 +1541,29 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
             ) : null}
             {tab === "Help" ? (
               <>
-                <SectionHeading>How can we help?</SectionHeading>
+                <SectionHeading>Help</SectionHeading>
+                {returningSupport ? renderSupportCases() : <CommonQuestions />}
                 <Card>
+                  <Text accessibilityRole="header" style={styles.cardHeading}>Ask the Onesa team</Text>
+                  <Text style={styles.small}>
+                    Replies appear here under Your support cases. There are no email updates yet.
+                    Don’t include passwords, card numbers or ID numbers.
+                  </Text>
                   <Choice
-                    label="Category"
-                    options={[
-                      ["registration", "Application"],
-                      ["sim", "SIM"],
-                      ["coverage", "Coverage"],
-                      ["billing", "Billing"],
-                      ["other", "Other"],
-                    ]}
+                    label="What is this about?"
+                    options={supportCategories(pilot)}
                     value={category}
                     onChange={setCategory}
                     disabled={busy}
                   />
                   <Field
-                    label="Subject"
+                    label="Short description"
                     value={subject}
                     onChange={setSubject}
                     disabled={busy}
                   />
                   <Field
-                    label="Message"
+                    label="How can the team help?"
                     value={message}
                     onChange={setMessage}
                     multiline
@@ -1413,7 +1577,7 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
                           operation,
                           "/v1/support/tickets",
                           { category, subject, message },
-                          "Your support case was saved.",
+                          "Sent to the Onesa team. Their replies appear in your support cases below.",
                         );
                         operation.assertCurrent();
                         setSubject("");
@@ -1421,95 +1585,11 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
                       })
                     }
                   >
-                    Send support request
+                    Send to the team
                   </Button>
                 </Card>
-                <SectionHeading>Your cases</SectionHeading>
-                {!account?.tickets.length ? (
-                  <Text style={styles.body}>
-                    {account
-                      ? "You have no saved support cases."
-                      : "Refresh your account to load support cases."}
-                  </Text>
-                ) : (
-                  account.tickets.map((ticket) => (
-                    <Card key={ticket.id}>
-                      <View style={styles.cardTitleRow}>
-                        <Text style={styles.cardHeading}>
-                          {String(ticket.subject)}
-                        </Text>
-                        <Tag>{human(ticket.status)}</Tag>
-                      </View>
-                      <Text style={styles.body}>{String(ticket.message)}</Text>
-                      {Array.isArray(ticket.notes)
-                        ? (
-                            ticket.notes as {
-                              text: string;
-                              authorRole: string;
-                              at: string;
-                            }[]
-                          ).map((note, index) => (
-                            <View key={index} style={local.reply}>
-                              <Text style={styles.strongBody}>
-                                {human(note.authorRole)}
-                              </Text>
-                              <Text style={styles.body}>{note.text}</Text>
-                            </View>
-                          ))
-                        : null}
-                      {replyId === ticket.id ? (
-                        <>
-                          <Field
-                            label="Your reply"
-                            value={reply}
-                            onChange={setReply}
-                            multiline
-                            disabled={busy}
-                          />
-                          <Button
-                            disabled={writesBlocked || !reply.trim()}
-                            onPress={() =>
-                              void run(async (operation) => {
-                                await mutate(
-                                  operation,
-                                  "/v1/support/tickets/" +
-                                    ticket.id +
-                                    "/replies",
-                                  { revision: ticket.revision, message: reply },
-                                  "Your reply was saved.",
-                                );
-                                operation.assertCurrent();
-                                setReply("");
-                                setReplyId(null);
-                              })
-                            }
-                          >
-                            Send reply
-                          </Button>
-                        </>
-                      ) : (
-                        <Button
-                          secondary
-                          onPress={() => {
-                            setReplyId(ticket.id);
-                            setReply("");
-                          }}
-                        >
-                          Reply to this case
-                        </Button>
-                      )}
-                    </Card>
-                  ))
-                )}
-                {account?.cursors?.tickets ? (
-                  <Button
-                    secondary
-                    disabled={busy}
-                    onPress={() => loadMore("tickets")}
-                  >
-                    Load older cases
-                  </Button>
-                ) : null}
+                {returningSupport ? null : renderSupportCases()}
+                {returningSupport ? <CommonQuestions /> : null}
               </>
             ) : null}
             {tab === "Account" ? (
@@ -1521,17 +1601,16 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
                     value={credential.user.displayName}
                   />
                   <DetailRow
-                    label="Session"
-                    value={
-                      "Expires " +
-                      new Date(
-                        credential.user.expiresAt * 1000,
-                      ).toLocaleTimeString()
-                    }
+                    label="Sign-in"
+                    value={credential.user.source === "onesa" ? "Onesa account" : "Lab test account"}
+                  />
+                  <DetailRow
+                    label="Signed in until"
+                    value={formatWhen(credential.user.expiresAt * 1000)}
                   />
                   <Text style={styles.small}>
-                    Automatic background refresh is off. Documents download only
-                    when you request them.
+                    Your records update when you open the app or tap Refresh
+                    account. Downloads happen only when you ask.
                   </Text>
                   <Button
                     secondary
@@ -1546,6 +1625,20 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
                   {usesPublicMobileAccount && credential.user.source === "onesa" ? (
                     <>
                       <Text style={styles.small}>
+                        Your name, email, password and sign-in methods are managed in your Onesa account.
+                      </Text>
+                      <Button
+                        secondary
+                        disabled={busy}
+                        onPress={() => {
+                          void Linking.openURL(onesaAccountUrl).catch(() =>
+                            setNotice("Onesa Account could not open. Try again or visit account.onesa.eu."),
+                          );
+                        }}
+                      >
+                        Manage your Onesa account
+                      </Button>
+                      <Text style={styles.small}>
                         Deleting your Onesa account affects access to your other Onesa products.
                         Onesa Account asks you to confirm the request.
                       </Text>
@@ -1553,7 +1646,7 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
                         secondary
                         disabled={busy}
                         onPress={() => {
-                          void Linking.openURL("https://account.onesa.eu/account/closure").catch(() =>
+                          void Linking.openURL(onesaAccountClosureUrl).catch(() =>
                             setNotice("Onesa Account could not open. Try again or visit account.onesa.eu/account/closure."),
                           );
                         }}
@@ -1605,23 +1698,20 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
                   </>
                 ) : null}
                 <Card>
-                  <SectionHeading>Account requests</SectionHeading>
+                  <SectionHeading>Service and privacy requests</SectionHeading>
+                  <Text style={styles.small}>
+                    Ask the team to correct your information or close your Onesa Mobile account.
+                    For questions about the service, use Help.
+                  </Text>
                   <Choice
-                    label="Request type"
-                    options={[
-                      ["data_correction", "Correct my data"],
-                      ["account_closure", "Close account"],
-                      ...(pilot ? [
-                        ["sim_replacement", "SIM replacement"],
-                        ["number_porting", "Number transfer"],
-                      ] as const : []),
-                    ]}
+                    label="What do you need?"
+                    options={requestTypes(pilot)}
                     value={requestType}
                     onChange={setRequestType}
                     disabled={busy}
                   />
                   <Field
-                    label="Request details"
+                    label="What should the team review?"
                     value={requestDetail}
                     onChange={setRequestDetail}
                     multiline
@@ -1642,14 +1732,14 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
                       })
                     }
                   >
-                    Submit account request
+                    Send request
                   </Button>
                 </Card>
                 {account?.requests.map((item) => (
                   <Card key={item.id}>
                     <DetailRow
-                      label={human(item.type)}
-                      value={human(item.status)}
+                      label={requestName(item.type)}
+                      value={customerStatus(item.status)}
                     />
                     <Text style={styles.body}>
                       {String(item.responseNote ?? item.detail)}
@@ -1750,10 +1840,10 @@ const local = StyleSheet.create({
   error: {
     padding: 12,
     borderLeftWidth: 3,
-    borderColor: "#AC342C",
-    backgroundColor: "#FFF1EE",
+    borderColor: "#A12134",
+    backgroundColor: "#FFF0F1",
   },
-  errorText: { color: "#8C241F", fontSize: 14, lineHeight: 21 },
+  errorText: { color: "#A12134", fontSize: 14, lineHeight: 21 },
   notice: {
     fontSize: 14,
     lineHeight: 21,
@@ -1761,6 +1851,10 @@ const local = StyleSheet.create({
     padding: 12,
     backgroundColor: colors.pale,
   },
+  question: { borderTopWidth: 1, borderColor: colors.border, paddingTop: 4, gap: 6 },
+  questionButton: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 },
+  questionText: { flex: 1 },
+  questionMark: { color: colors.blue, fontSize: 22, lineHeight: 24, fontWeight: "600" },
   reply: {
     borderLeftWidth: 2,
     borderColor: colors.border,
