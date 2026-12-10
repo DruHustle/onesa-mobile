@@ -179,9 +179,11 @@ export const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 12,
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 12,
+    columnGap: 12,
+    rowGap: 4,
   },
   lockup: { flexDirection: "row", alignItems: "center", flexShrink: 0 },
   lockupMark: {
