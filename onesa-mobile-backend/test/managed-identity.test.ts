@@ -111,6 +111,7 @@ test("managed Mobile web callback returns to its section, retains the stable acc
     query = new URL(start.redirectUrl).searchParams;
     assert.equal(new URL(start.redirectUrl).pathname, "/authorize");
     assert.equal(query.get("audience"), audience);
+    assert.equal(query.get("ext-onesa-product"), "mobile");
     assert.equal(query.get("code_challenge_method"), "S256");
     assert.equal(query.get("screen_hint"), "signup");
     const callback = new URL(config.redirectUri);
