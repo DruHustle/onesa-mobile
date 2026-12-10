@@ -1108,7 +1108,7 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
       <View style={[styles.frame, styles.header]}>
         <View style={styles.wordmark} accessibilityLabel="Onesa Mobile">
           <BrandMark />
-          <View>
+          <View style={styles.wordmarkText}>
             <Text style={styles.brand}>onesa</Text>
             <Text style={styles.brandQualifier}>mobile</Text>
           </View>
