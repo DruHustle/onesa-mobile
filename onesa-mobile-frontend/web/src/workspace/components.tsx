@@ -2,9 +2,10 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import type { Item, WorkspaceContext } from './types';
 import { errorMessage } from './api';
 import { humanize, stateTone } from './helpers.mjs';
+import { OnesaLockup } from '../brand/OnesaLockup';
 
 export function Brand({ staff = false }: { staff?: boolean }) {
-  return <a className="mw-brand" href="/" aria-label="Onesa Mobile website"><span className="mw-mark" aria-hidden="true"><i/><i/><i/></span><span>onesa<small>mobile</small></span><strong>{staff ? 'Operations' : 'My account'}</strong></a>;
+  return <div className="mw-brand"><a href="/"><OnesaLockup/></a><strong>{staff ? 'Operations' : 'My account'}</strong></div>;
 }
 export function Pill({ value, children }: { value?: unknown; children?: ReactNode }) {
   return <span className={`mw-pill mw-pill-${stateTone(value)}`}>{children ?? humanize(value)}</span>;

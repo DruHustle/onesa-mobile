@@ -16,7 +16,7 @@ import {
 } from "./domain";
 import type { PlanId, ScreenId } from "./domain";
 import {
-  BrandMark,
+  OnesaLockup,
   Button,
   Card,
   DetailRow,
@@ -289,13 +289,7 @@ function PreviewApp() {
     <SafeAreaView style={styles.root} edges={["top", "left", "right"]}>
       <StatusBar style="dark" />
       <View style={[styles.frame, styles.header]}>
-        <View style={styles.wordmark} accessibilityLabel="Onesa Mobile">
-          <BrandMark />
-          <View>
-            <Text style={styles.brand}>onesa</Text>
-            <Text style={styles.brandQualifier}>mobile</Text>
-          </View>
-        </View>
+        <OnesaLockup />
         <Text style={styles.headerTag}>ZIMBABWE</Text>
       </View>
       <View style={styles.demoBanner}>

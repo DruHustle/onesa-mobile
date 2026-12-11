@@ -66,7 +66,7 @@ import {
 } from "./src/customer-experience";
 import { AccountReadTracker, activePilotApplication, activePilotApplications, canEditPilotApplication, isAccountSnapshot, isPublicAccountApi, isSessionDiscovery, launchInterestChange, sessionRemainingMs } from "./src/account-state";
 import {
-  BrandMark,
+  OnesaLockup,
   Button,
   Card,
   DetailRow,
@@ -1106,13 +1106,7 @@ function MobileAccount({ openPreview }: { openPreview: () => void }) {
     <SafeAreaView style={styles.root} edges={["top", "left", "right"]}>
       <StatusBar style="dark" />
       <View style={[styles.frame, styles.header]}>
-        <View style={styles.wordmark} accessibilityLabel="Onesa Mobile">
-          <BrandMark />
-          <View>
-            <Text style={styles.brand}>onesa</Text>
-            <Text style={styles.brandQualifier}>mobile</Text>
-          </View>
-        </View>
+        <OnesaLockup />
         <Text style={styles.headerTag}>
           {credential ? "MY ACCOUNT" : "WELCOME"}
         </Text>

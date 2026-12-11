@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { lockup, lockupMetrics, type LockupTone } from "./brand";
 
 export const colors = {
   forest: "#103C35",
@@ -20,19 +21,47 @@ export const colors = {
   amberPale: "#FFF1D8",
 };
 
-/** Decorative mark; pair with readable Onesa Mobile text. */
-export function BrandMark({ light = false }: { light?: boolean }) {
-  const backgroundColor = light ? colors.mint : colors.navy;
+/**
+ * The Onesa Mobile lockup: [mark] onesa mobile on one baseline, read once as
+ * "Onesa Mobile". Proportions and colours come from ./brand (shared with the
+ * website's lockup). "light" is for pale backgrounds, "dark" for navy.
+ */
+export function OnesaLockup({ tone = "light", size = 24 }: { tone?: LockupTone; size?: number }) {
+  const { fontScale } = useWindowDimensions();
+  const m = lockupMetrics(size, fontScale);
+  const t = lockup.tones[tone];
   return (
     <View
-      style={styles.brandBars}
-      accessible={false}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={lockup.name}
+      style={[styles.lockup, { gap: m.markGap }]}
     >
-      <View style={[styles.brandBar, { height: 12, backgroundColor }]} />
-      <View style={[styles.brandBar, { height: 21, backgroundColor }]} />
-      <View style={[styles.brandBar, { height: 29, backgroundColor }]} />
+      <View
+        importantForAccessibility="no-hide-descendants"
+        style={[styles.lockupMark, { width: m.markWidth, height: m.markHeight, gap: m.barGap }]}
+      >
+        {m.barHeights.map((height, index) => (
+          <View
+            key={index}
+            style={{ width: m.barWidth, height, borderRadius: m.barRadius, backgroundColor: t.mark }}
+          />
+        ))}
+      </View>
+      <View style={[styles.lockupText, { gap: m.productGap }]} importantForAccessibility="no-hide-descendants">
+        <Text
+          allowFontScaling={false}
+          style={[styles.lockupWord, { fontSize: m.wordSize, letterSpacing: m.letterSpacing, color: t.ink }]}
+        >
+          {lockup.word}
+        </Text>
+        <Text
+          allowFontScaling={false}
+          style={[styles.lockupProduct, { fontSize: m.productSize, color: t.product }]}
+        >
+          {lockup.product}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -150,28 +179,21 @@ export const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 12,
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 12,
+    columnGap: 12,
+    rowGap: 4,
   },
-  wordmark: { flexDirection: "row", alignItems: "center", gap: 9 },
-  brandBars: {
-    width: 31,
-    height: 31,
+  lockup: { flexDirection: "row", alignItems: "center", flexShrink: 0 },
+  lockupMark: {
     flexDirection: "row",
     alignItems: "flex-end",
-    gap: 3,
-    paddingLeft: 2,
     transform: [{ skewX: "-12deg" }],
   },
-  brandBar: { width: 6, borderRadius: 2 },
-  brand: {
-    fontSize: 22,
-    fontWeight: "800",
-    color: colors.navy,
-    letterSpacing: -0.8,
-  },
-  brandQualifier: { fontSize: 12, color: colors.muted, marginLeft: 1 },
+  lockupText: { flexDirection: "row", alignItems: "baseline" },
+  lockupWord: { fontWeight: "800", includeFontPadding: false },
+  lockupProduct: { fontWeight: "500", letterSpacing: 0, includeFontPadding: false },
   headerTag: {
     fontSize: 12,
     fontWeight: "700",

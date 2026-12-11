@@ -6,6 +6,7 @@
     <meta name="robots" content="noindex" />
     <meta name="theme-color" content="#001a33" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/brand/onesa-lockup.css" />
     <title>Page not found · Onesa Mobile</title>
     <style>
       :root { color: #001a33; background: #f8f9f5; font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; line-height: 1.5; }
@@ -14,11 +15,8 @@
       header { background: #001a33; color: #fff; }
       .shell { width: min(1160px, calc(100% - 40px)); margin-inline: auto; }
       header .shell { min-height: 72px; display: flex; align-items: center; }
-      .brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: #fff; text-decoration: none; font-weight: 700; font-size: 1.5rem; letter-spacing: -0.03em; }
-      .brand small { font-weight: 500; font-size: 0.875rem; color: #dbebdf; letter-spacing: 0; }
-      .mark { display: flex; align-items: flex-end; gap: 3px; width: 28px; height: 27px; transform: skew(-12deg); }
-      .mark i { display: block; width: 6px; background: #c7f5b5; border-radius: 3px; }
-      .mark i:nth-child(1) { height: 12px; } .mark i:nth-child(2) { height: 19px; } .mark i:nth-child(3) { height: 27px; }
+      .brand { --lockup-size: 1.75rem; display: inline-flex; align-items: center; min-height: 44px; color: #fff; text-decoration: none; }
+      @media (max-width: 680px) { .brand { --lockup-size: 1.5rem; } }
       main { flex: 1; padding-block: clamp(40px, 8vw, 96px); }
       .eyebrow { margin: 0 0 12px; color: #003a99; font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
       h1 { margin: 0 0 16px; font-size: clamp(2rem, 5vw, 3rem); line-height: 1.1; letter-spacing: -0.03em; }
@@ -36,7 +34,7 @@
   <body>
     <header>
       <div class="shell">
-        <a class="brand" href="/" aria-label="Onesa Mobile home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><span>onesa <small>mobile</small></span></a>
+        <a class="brand" href="/"><span class="onesa-lockup" data-tone="dark" role="img" aria-label="Onesa Mobile"><span class="onesa-lockup-mark" aria-hidden="true"><i></i><i></i><i></i></span><span class="onesa-lockup-text" aria-hidden="true"><span class="onesa-lockup-word">onesa</span><span class="onesa-lockup-product">mobile</span></span></span></a>
       </div>
     </header>
     <main>

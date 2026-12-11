@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AppAvailability } from "./AppAvailability";
 import { pasofi } from "./pasofi";
 import { describeReadiness, publicLaunchInterestOpen } from "./readiness.mjs";
+import { OnesaLockup } from "./brand/OnesaLockup";
 
 type DemoTab = "Overview" | "My plan" | "Billing" | "Help";
 type PlanId = "everyday" | "reach" | "family-farm";
@@ -86,15 +87,6 @@ const paths: Record<
   },
 };
 
-function Mark({ small = false }: { small?: boolean }) {
-  return (
-    <span className={`mark ${small ? "small" : ""}`} aria-hidden="true">
-      <i />
-      <i />
-      <i />
-    </span>
-  );
-}
 function Arrow() {
   return (
     <svg
@@ -243,12 +235,8 @@ export default function App() {
               event.preventDefault();
               navigate("explore");
             }}
-            aria-label="Onesa Mobile home"
           >
-            <Mark />
-            <span>
-              onesa<span className="brand-mobile">mobile</span>
-            </span>
+            <OnesaLockup />
           </a>
           <nav aria-label="Main navigation">
             <a href="#how" onClick={() => setScreen("explore")}>
@@ -327,7 +315,7 @@ export default function App() {
                 <div className="phone-preview">
                   <div className="spread">
                     <span className="mini-brand">
-                      <Mark small /> My Onesa
+                      <OnesaLockup tone="light" />
                     </span>
                     <span className="pill">Preview</span>
                   </div>
@@ -792,10 +780,7 @@ export default function App() {
               navigate("explore");
             }}
           >
-            <Mark small />
-            <span>
-              onesa<span className="brand-mobile">mobile</span>
-            </span>
+            <OnesaLockup />
           </a>
           <p>
             A Zimbabwe-focused concept by Onesa.
