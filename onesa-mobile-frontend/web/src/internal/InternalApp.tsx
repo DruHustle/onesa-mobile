@@ -3,6 +3,7 @@ import type { Dispatch, ReactNode } from 'react';
 import { createDemoState, filterSubscribers, metrics, opsReducer, owners, partners, reviewLabels, ticketLabels } from './model';
 import type { OpsAction, OpsState, Owner, ReviewStatus, TicketStatus } from './model';
 import './internal.css';
+import { OnesaLockup } from '../brand/OnesaLockup';
 
 type ViewId = 'overview' | 'subscribers' | 'billing' | 'support' | 'partners' | 'team';
 type OperationsProps = { state: OpsState; dispatch: Dispatch<OpsAction> };
@@ -160,7 +161,7 @@ export default function InternalApp() {
   function reset() { dispatch({ type: 'reset', at: now() }); go('overview'); }
   return <div className="ops-root">
     <a href="#ops-main" className="ops-skip">Skip to operations content</a>
-    <header className="ops-header"><div className="ops-brand"><span className="ops-brand-mark" aria-hidden="true"><i /><i /><i /></span><span>onesa <small>mobile</small></span><span className="ops-brand-divider" /><strong>Operations</strong></div><div className="ops-header-actions"><a href="/">Customer website <span aria-hidden="true">→</span></a><button className="ops-button ops-button-light" onClick={reset}>Reset demo</button></div></header>
+    <header className="ops-header"><div className="ops-brand"><OnesaLockup /><span className="ops-brand-divider" /><strong>Operations</strong></div><div className="ops-header-actions"><a href="/">Customer website <span aria-hidden="true">→</span></a><button className="ops-button ops-button-light" onClick={reset}>Reset demo</button></div></header>
     <div className="ops-banner"><span aria-hidden="true" />Internal operations demo · synthetic records · no operational access</div>
     <div className="ops-layout">
       <aside className="ops-sidebar">

@@ -39,13 +39,9 @@
 .mw-skip:not(:focus) { width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .mw-header { background: var(--mw-navy); color: #fff; }
 .mw-header-inner { max-width: 1440px; margin: 0 auto; min-height: 76px; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
-.mw-root .mw-brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; min-height: 44px; flex-shrink: 0; }
-.mw-brand > span:nth-child(2) { display: flex; align-items: baseline; gap: 6px; font-size: 29px; font-weight: 660; letter-spacing: -.05em; line-height: 1; }
-.mw-brand small { font-weight: 450; font-size: 14px; letter-spacing: 0; color: #dbebdf; }
+.mw-root .mw-brand { display: flex; align-items: center; gap: 10px; color: #fff; flex-shrink: 0; }
+.mw-root .mw-brand > a { --lockup-size: 1.75rem; display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; }
 .mw-brand strong { margin-left: 8px; padding-left: 16px; border-left: 1px solid #54746a; font-size: 14px; font-weight: 550; }
-.mw-mark { display: flex; align-items: end; gap: 3px; width: 28px; height: 27px; flex-shrink: 0; transform: skew(-12deg); }
-.mw-mark i { display: block; width: 6px; background: var(--mw-mint); border-radius: 3px; }
-.mw-mark i:nth-child(1) { height: 12px; }.mw-mark i:nth-child(2) { height: 19px; }.mw-mark i:nth-child(3) { height: 27px; }
 .mw-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; min-width: 0; }
 .mw-user { display: block; text-align: right; font-weight: 600; max-width: 240px; }
 .mw-user small { display: block; color: #d5e3d7; font-weight: 400; }
@@ -244,7 +240,7 @@
   .mw-actions > .mw-button { flex: 1 1 100%; }
 }
 @media (max-width: 520px) {
-  .mw-root .mw-brand { gap: 8px; }.mw-brand > span:nth-child(2) { font-size: 26px; }.mw-brand small { font-size: 14px; }
+  .mw-root .mw-brand { gap: 8px; } .mw-root .mw-brand > a { --lockup-size: 1.5rem; }
   .mw-header-actions { gap: 8px; }.mw-root .mw-website-link { display: none; }
   .mw-layout { padding: 16px 12px; }.mw-auth-layout { padding: 20px 12px 28px; }
   .mw-panel { padding: 14px 12px; border-radius: 10px; }

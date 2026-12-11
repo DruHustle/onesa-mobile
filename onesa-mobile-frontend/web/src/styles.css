@@ -130,62 +130,17 @@ em {
   flex-wrap: wrap;
   padding-block: 12px;
 }
+/* The lockup itself is public/brand/onesa-lockup.css; these only size it. */
 .brand {
+  --lockup-size: 1.75rem;
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  font-size: 1.7rem;
-  letter-spacing: -0.065em;
+  min-height: 44px;
+  color: inherit;
   text-decoration: none;
-  font-weight: 750;
 }
-.brand-mobile {
-  display: block;
-  font-size: 0.875rem;
-  font-weight: 450;
-  line-height: 1;
-  letter-spacing: 0.25em;
-  margin-left: 2px;
-  text-transform: uppercase;
-}
-.mark {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 3px;
-  width: 36px;
-  height: 30px;
-  transform: skew(-12deg);
-}
-.mark i {
-  width: 8px;
-  border-radius: 3px;
-  background: var(--mint);
-}
-.mark i:nth-child(1) {
-  height: 13px;
-}
-.mark i:nth-child(2) {
-  height: 23px;
-}
-.mark i:nth-child(3) {
-  height: 30px;
-}
-.mark.small {
-  width: 25px;
-  height: 23px;
-  gap: 2px;
-}
-.mark.small i {
-  width: 6px;
-}
-.mark.small i:nth-child(1) {
-  height: 9px;
-}
-.mark.small i:nth-child(2) {
-  height: 16px;
-}
-.mark.small i:nth-child(3) {
-  height: 23px;
+.footer-inner .brand {
+  --lockup-size: 1.5rem;
 }
 .site-header nav {
   display: flex;
@@ -394,15 +349,10 @@ h1 em {
   gap: 10px;
 }
 .mini-brand {
+  --lockup-size: 1.1rem;
+  --lockup-max: 6vw;
   display: flex;
   align-items: center;
-  gap: 4px;
-  font-weight: 700;
-  font-size: 0.875rem;
-  letter-spacing: -0.025em;
-}
-.mini-brand .mark i {
-  background: #226c50;
 }
 .pill {
   padding: 4px 8px;
@@ -1210,15 +1160,7 @@ dt {
     min-height: 65px;
   }
   .brand {
-    font-size: 1.4rem;
-  }
-  .mark {
-    transform: skew(-12deg) scale(0.85);
-    transform-origin: left center;
-    width: 28px;
-  }
-  .brand-mobile {
-    font-size: 0.875rem;
+    --lockup-size: 1.5rem;
   }
   .site-header nav {
     gap: 10px;
@@ -1634,7 +1576,6 @@ main:focus {
 }
 
 /* Captions may be smaller than operational text, but remain readable. */
-.brand-mobile,
 .eyebrow,
 .plan-index,
 .orbit-caption,

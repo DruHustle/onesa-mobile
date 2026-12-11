@@ -10,14 +10,9 @@
 .ops-root .ops-skip { position:absolute; top:-80px; left:16px; z-index:20; padding:12px; background:white; }
 .ops-root .ops-skip:focus { top:8px; }
 .ops-root .ops-header { padding:14px 26px; min-height:70px; background:var(--ops-ink); color:white; display:flex; align-items:center; justify-content:space-between; gap:16px; }
-.ops-root .ops-brand { display:flex; align-items:center; gap:10px; font-size:1.45rem; font-weight:750; letter-spacing:-.05em; }
-.ops-root .ops-brand small { display:block; font-size:.875rem; line-height:1; text-transform:uppercase; letter-spacing:.23em; font-weight:500; }
+.ops-root .ops-brand { --lockup-size:1.6rem; display:flex; align-items:center; gap:10px; }
 .ops-root .ops-brand strong { font-size:.875rem; font-weight:550; letter-spacing:0; }
 .ops-root .ops-brand-divider { width:1px; height:26px; margin:0 4px; background:#54716a; }
-.ops-root .ops-brand-mark { display:flex; align-items:flex-end; gap:3px; transform:skew(-12deg); }
-.ops-root .ops-brand-mark i { width:6px; height:23px; background:var(--ops-mint); border-radius:2px; }
-.ops-root .ops-brand-mark i:first-child { height:11px; }
-.ops-root .ops-brand-mark i:nth-child(2) { height:17px; }
 .ops-root .ops-header-actions { display:flex; flex-wrap:wrap; align-items:center; gap:20px; min-width:0; }
 .ops-root .ops-header-actions a { display:inline-flex; align-items:center; min-height:44px; font-size:.875rem; text-decoration:none; }
 .ops-root .ops-banner { padding:9px 26px; background:#e6f0ff; border-bottom:1px solid var(--ops-line); font-size:.875rem; color:var(--ops-blue-hover); }
@@ -122,7 +117,7 @@
 .ops-root .ops-activity p { margin-top:5px; font-size:.875rem; }
 @media (max-width:1100px) { .ops-root .ops-record { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } .ops-root .ops-record-actions { grid-column:1/-1; justify-content:flex-start; max-width:none; } .ops-root .ops-ledger-row { grid-template-columns:minmax(0,1fr) 90px; } .ops-root .ops-ledger-row > .ops-button, .ops-root .ops-ledger-row > .ops-settled { justify-self:end; } }
 @media (max-width:900px) { .ops-root .ops-layout { grid-template-columns:minmax(0,1fr); } .ops-root .ops-sidebar { padding:10px 16px; border-right:0; border-bottom:1px solid var(--ops-line); } .ops-root .ops-sidebar nav { display:none; } .ops-root .ops-section-picker { display:flex; } .ops-root .ops-sidebar-note { display:none; } .ops-root .ops-main { padding:22px; } .ops-root .ops-header { padding:14px 22px; } }
-@media (max-width:620px) { .ops-root .ops-header { align-items:flex-start; flex-wrap:wrap; padding:13px 16px; gap:14px; } .ops-root .ops-header-actions { margin-left:auto; gap:12px; } .ops-root .ops-brand-divider, .ops-root .ops-brand > strong { display:none; } .ops-root .ops-header-actions a { font-size:.875rem; max-width:76px; } .ops-root .ops-banner { padding:9px 16px; font-size:.875rem; } .ops-root .ops-main { padding:19px 15px 30px; gap:14px; } .ops-root .ops-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .ops-root .ops-metric { padding:12px; } .ops-root .ops-metric small { font-size:.875rem; } .ops-root .ops-two-column, .ops-root .ops-partners { grid-template-columns:minmax(0,1fr); } .ops-root .ops-page-heading > .ops-badge { display:none; } .ops-root .ops-panel { padding:14px; } .ops-root .ops-record { padding:13px; gap:11px; } .ops-root .ops-record-state .ops-badge { max-width:100%; } .ops-root .ops-ticket { grid-template-columns:minmax(0,1fr); padding:14px; gap:13px; } .ops-root .ops-toolbar > label:not(.ops-search):not(.ops-checkbox) { flex:1 1 180px; } .ops-root .ops-ledger-row { gap:12px; } .ops-root .ops-ledger-row > .ops-button, .ops-root .ops-ledger-row > .ops-settled { justify-self:stretch; font-size:.875rem; } .ops-root .ops-result-count { padding:8px 0; } }
+@media (max-width:620px) { .ops-root .ops-brand { --lockup-size:1.5rem; } .ops-root .ops-header { align-items:flex-start; flex-wrap:wrap; padding:13px 16px; gap:14px; } .ops-root .ops-header-actions { margin-left:auto; gap:12px; } .ops-root .ops-brand-divider, .ops-root .ops-brand > strong { display:none; } .ops-root .ops-header-actions a { font-size:.875rem; max-width:76px; } .ops-root .ops-banner { padding:9px 16px; font-size:.875rem; } .ops-root .ops-main { padding:19px 15px 30px; gap:14px; } .ops-root .ops-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .ops-root .ops-metric { padding:12px; } .ops-root .ops-metric small { font-size:.875rem; } .ops-root .ops-two-column, .ops-root .ops-partners { grid-template-columns:minmax(0,1fr); } .ops-root .ops-page-heading > .ops-badge { display:none; } .ops-root .ops-panel { padding:14px; } .ops-root .ops-record { padding:13px; gap:11px; } .ops-root .ops-record-state .ops-badge { max-width:100%; } .ops-root .ops-ticket { grid-template-columns:minmax(0,1fr); padding:14px; gap:13px; } .ops-root .ops-toolbar > label:not(.ops-search):not(.ops-checkbox) { flex:1 1 180px; } .ops-root .ops-ledger-row { gap:12px; } .ops-root .ops-ledger-row > .ops-button, .ops-root .ops-ledger-row > .ops-settled { justify-self:stretch; font-size:.875rem; } .ops-root .ops-result-count { padding:8px 0; } }
 @media (prefers-reduced-motion:reduce) { .ops-root *, .ops-root *::before, .ops-root *::after { scroll-behavior:auto!important; transition:none!important; } }
 
 /* Dense operational content remains readable; touch targets keep their size. */
@@ -134,7 +129,7 @@
 .ops-root .ops-record, .ops-root .ops-partner, .ops-root .ops-ledger-row, .ops-root .ops-queue { overflow-wrap:anywhere; }
 .ops-root .ops-metric > strong, .ops-root .ops-amount { font-variant-numeric:tabular-nums; }
 .ops-root .ops-metric small { max-width:100%; }
-.ops-root .ops-brand small, .ops-root .ops-eyebrow, .ops-root .ops-sidebar nav button > span { font-size:.75rem; }
+.ops-root .ops-eyebrow, .ops-root .ops-sidebar nav button > span { font-size:.75rem; }
 .ops-root .ops-sidebar nav button > span { opacity:1; }
 .ops-root .ops-partner-number { color:var(--ops-muted); }
 @media (max-width:900px) {

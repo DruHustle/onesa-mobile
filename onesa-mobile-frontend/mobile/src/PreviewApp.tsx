@@ -16,7 +16,7 @@ import {
 } from "./domain";
 import type { PlanId, ScreenId } from "./domain";
 import {
-  BrandMark,
+  OnesaLockup,
   Button,
   Card,
   DetailRow,
@@ -44,7 +44,7 @@ function HomeScreen({
   return (
     <>
       <View style={styles.hero}>
-        <Label light>BUILT AROUND ZIMBABWE</Label>
+        <Label light>WHEREVER LIFE LEADS</Label>
         <Text accessibilityRole="header" style={styles.heroTitle}>
           A simpler way{"\n"}to stay connected.
         </Text>
@@ -176,7 +176,7 @@ function NetworkScreen() {
   return (
     <>
       <View style={styles.stack}>
-        <Label>KNOW YOUR CONNECTION</Label>
+        <Label>FROM THE TOWER TO THE STARS</Label>
         <Text accessibilityRole="header" style={styles.screenTitle}>
           Three paths.{"\n"}Different possibilities.
         </Text>
@@ -261,7 +261,7 @@ function AccountScreen({
         </View>
         <View style={styles.gridCell}>
           <Card>
-            <Label>WHAT COMES LATER</Label>
+            <Label>THE ROAD AHEAD</Label>
             <Text style={styles.cardHeading}>
               One place for your mobile life.
             </Text>
@@ -289,14 +289,8 @@ function PreviewApp() {
     <SafeAreaView style={styles.root} edges={["top", "left", "right"]}>
       <StatusBar style="dark" />
       <View style={[styles.frame, styles.header]}>
-        <View style={styles.wordmark} accessibilityLabel="Onesa Mobile">
-          <BrandMark />
-          <View>
-            <Text style={styles.brand}>onesa</Text>
-            <Text style={styles.brandQualifier}>mobile</Text>
-          </View>
-        </View>
-        <Text style={styles.headerTag}>ZIMBABWE</Text>
+        <OnesaLockup />
+        <Text style={styles.headerTag}>PREVIEW</Text>
       </View>
       <View style={styles.demoBanner}>
         <View style={styles.frame}>

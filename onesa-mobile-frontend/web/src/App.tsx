@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AppAvailability } from "./AppAvailability";
 import { pasofi } from "./pasofi";
 import { describeReadiness, publicLaunchInterestOpen } from "./readiness.mjs";
+import { OnesaLockup } from "./brand/OnesaLockup";
 
 type DemoTab = "Overview" | "My plan" | "Billing" | "Help";
 type PlanId = "everyday" | "reach" | "family-farm";
@@ -86,15 +87,6 @@ const paths: Record<
   },
 };
 
-function Mark({ small = false }: { small?: boolean }) {
-  return (
-    <span className={`mark ${small ? "small" : ""}`} aria-hidden="true">
-      <i />
-      <i />
-      <i />
-    </span>
-  );
-}
 function Arrow() {
   return (
     <svg
@@ -243,12 +235,8 @@ export default function App() {
               event.preventDefault();
               navigate("explore");
             }}
-            aria-label="Onesa Mobile home"
           >
-            <Mark />
-            <span>
-              onesa<span className="brand-mobile">mobile</span>
-            </span>
+            <OnesaLockup />
           </a>
           <nav aria-label="Main navigation">
             <a href="#how" onClick={() => setScreen("explore")}>
@@ -287,7 +275,7 @@ export default function App() {
           <>
             <section className="hero shell">
               <div className="hero-copy">
-                <p className="eyebrow">Built around life in Zimbabwe</p>
+                <p className="eyebrow">Wherever life leads</p>
                 <h1 ref={titleRef} tabIndex={-1}>
                   Your world.
                   <br />
@@ -327,7 +315,7 @@ export default function App() {
                 <div className="phone-preview">
                   <div className="spread">
                     <span className="mini-brand">
-                      <Mark small /> My Onesa
+                      <OnesaLockup tone="light" />
                     </span>
                     <span className="pill">Preview</span>
                   </div>
@@ -359,7 +347,7 @@ export default function App() {
               <div className="shell">
                 <div className="section-heading">
                   <div>
-                    <p className="eyebrow">A clear connection</p>
+                    <p className="eyebrow">From the tower to the stars</p>
                     <h2>Three paths. Different possibilities.</h2>
                   </div>
                   <p>
@@ -409,7 +397,7 @@ export default function App() {
             <section id="plans" className="shell plans-section">
               <div className="section-heading">
                 <div>
-                  <p className="eyebrow">The service we want to build</p>
+                  <p className="eyebrow">Choice, without the clutter</p>
                   <h2>Simple choices, shaped around you.</h2>
                 </div>
                 <p>
@@ -449,7 +437,7 @@ export default function App() {
             </section>
             <section id="questions" className="shell answers-section">
               <div>
-                <p className="eyebrow">Before we go further</p>
+                <p className="eyebrow">Curious minds welcome</p>
                 <h2>
                   Good questions.{' '}
                   <br />
@@ -513,7 +501,7 @@ export default function App() {
             </section>
             <section className="shell closing">
               <div>
-                <p className="eyebrow">Start with the experience</p>
+                <p className="eyebrow">Take it for a spin</p>
                 <h2>See how simple mobile could feel.</h2>
               </div>
               <button
@@ -641,7 +629,7 @@ export default function App() {
                 )}
                 {demoTab === "My plan" && (
                   <article className="content-card">
-                    <p className="eyebrow">Concept explorer</p>
+                    <p className="eyebrow">Make it yours</p>
                     <h2>What does your everyday look like?</h2>
                     <p className="muted">
                       Selection changes this preview only. It does not order or
@@ -717,7 +705,7 @@ export default function App() {
                 )}
                 {demoTab === "Help" && (
                   <article className="content-card">
-                    <p className="eyebrow">From idea to service</p>
+                    <p className="eyebrow">The road ahead</p>
                     <h2>What is ready — and what comes next.</h2>
                     <div className="readiness-list">
                       <div>
@@ -792,13 +780,10 @@ export default function App() {
               navigate("explore");
             }}
           >
-            <Mark small />
-            <span>
-              onesa<span className="brand-mobile">mobile</span>
-            </span>
+            <OnesaLockup />
           </a>
           <p>
-            A Zimbabwe-focused concept by Onesa.
+            Wherever life leads. Imagined by Onesa.
             <br />
             Development preview · no affiliation with Starlink is claimed.
           </p>
