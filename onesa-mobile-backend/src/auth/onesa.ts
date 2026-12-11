@@ -161,6 +161,10 @@ export class OnesaIdentity {
       // provider, because each staff request needs a factor less than 300 seconds old.
       scope: this.managed ? (input.surface === "customer" ? "openid profile offline_access" : "openid profile") : "openid email profile onesa",
       ...(this.config.audience ? {audience:this.config.audience}:{}),
+      // Mobile shares PasoFi's Auth0 application. The Onesa Universal Login
+      // template brands a shared application from this extension parameter,
+      // so customers see Onesa Mobile instead of PasoFi.
+      ...(this.managed ? {"ext-onesa-product":"mobile"} : {}),
       ...(input.signup ? {screen_hint:"signup"} : {}),
       code_challenge: await oidc.calculatePKCECodeChallenge(input.verifier),
       code_challenge_method: "S256",

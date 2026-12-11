@@ -70,6 +70,11 @@ roles from a decoded ID token or client input never authorize an operation.
 Source authentication time/factors are retained. Every staff role requires MFA.
 Fresh sensitive actions use `requireFresh`, not a newly minted session timestamp.
 
+In managed Auth0 mode the authorization request also sends `ext-onesa-product=mobile`.
+Mobile shares PasoFi's Auth0 application, and the Onesa Universal Login template
+uses this parameter to show Onesa Mobile instead of PasoFi. The browser tab title
+still comes from the shared application's name.
+
 ### Managed Auth0 session renewal
 
 Managed access tokens for PasoFi's shared audience `https://api.pasofi.mobile.onesa.eu` live at most 300 seconds.

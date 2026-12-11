@@ -111,6 +111,7 @@ test("actual OIDC code exchange validates signed identity and PKCE; access reval
     assert.equal(fixture.query.get("code_challenge_method"), "S256");
     assert.equal(fixture.query.get("acr_values"), "urn:onesa:mfa");
     assert.equal(fixture.query.get("max_age"), "300");
+    assert.equal(fixture.query.has("ext-onesa-product"), false);
     assert.match(start.flowCookie, /HttpOnly; SameSite=Lax; Max-Age=600; Secure/);
     const issue = await fixture.auth.completeOnesa({ url: start.callback, flowCookie: start.flowCookie });
     assert.equal(issue.session.role, "operations");
