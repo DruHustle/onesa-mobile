@@ -44,7 +44,7 @@ function HomeScreen({
   return (
     <>
       <View style={styles.hero}>
-        <Label light>ZIMBABWEAN AT HEART</Label>
+        <Label light>MADE TO GO FURTHER</Label>
         <Text accessibilityRole="header" style={styles.heroTitle}>
           A simpler way{"\n"}to stay connected.
         </Text>
@@ -290,7 +290,7 @@ function PreviewApp() {
       <StatusBar style="dark" />
       <View style={[styles.frame, styles.header]}>
         <OnesaLockup />
-        <Text style={styles.headerTag}>ZIMBABWE</Text>
+        <Text style={styles.headerTag}>PREVIEW</Text>
       </View>
       <View style={styles.demoBanner}>
         <View style={styles.frame}>

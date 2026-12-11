@@ -275,7 +275,7 @@ export default function App() {
           <>
             <section className="hero shell">
               <div className="hero-copy">
-                <p className="eyebrow">Zimbabwean at heart</p>
+                <p className="eyebrow">Made to go further</p>
                 <h1 ref={titleRef} tabIndex={-1}>
                   Your world.
                   <br />
@@ -783,7 +783,7 @@ export default function App() {
             <OnesaLockup />
           </a>
           <p>
-            Zimbabwean at heart. Imagined by Onesa.
+            Made to go further. Imagined by Onesa.
             <br />
             Development preview · no affiliation with Starlink is claimed.
           </p>
