@@ -241,11 +241,6 @@ h1 em {
   max-width: 440px;
   margin-bottom: 14px;
 }
-.hero-detail {
-  font-size: 0.88rem;
-  color: var(--muted);
-  max-width: 435px;
-}
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
@@ -266,9 +261,23 @@ h1 em {
   min-height: 44px;
 }
 .pasofi-intro {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   max-width: 435px;
-  padding: 4px 0 4px 16px;
-  border-inline-start: 3px solid var(--green);
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #edf1e8;
+}
+.pasofi-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--mint);
 }
 .pasofi-intro p {
   margin: 0;
@@ -510,6 +519,10 @@ h1 em {
   padding-bottom: 20px;
 }
 .path-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   min-height: 44px;
   min-width: 0;
   padding: 10px 18px;
@@ -553,15 +566,36 @@ h1 em {
   gap: 9px;
 }
 .route-steps li {
-  border-top: 2px solid #a5b994;
-  padding: 13px 6px 0 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
 }
-.step-number {
-  display: block;
-  font-size: 0.875rem;
-  color: #4e673c;
-  letter-spacing: 0.08em;
-  margin-bottom: 6px;
+.route-steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 34px;
+  left: calc(50% + 42px);
+  right: calc(-50% + 42px);
+  border-top: 2px dashed #95ad74;
+}
+.route-node {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: #fffefb;
+  border: 1px solid var(--line);
+  color: var(--green);
+  box-shadow: 0 6px 18px rgb(16 60 53 / 0.08);
+}
+.route-steps li:nth-child(2) .route-node {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--mint);
 }
 .route-steps strong {
   font-size: 0.875rem;
@@ -596,9 +630,18 @@ h1 em {
 .featured .eyebrow {
   color: #bfd7aa;
 }
-.plan-index {
-  font-size: 0.875rem;
-  color: var(--muted);
+.plan-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: #ebf1e3;
+  color: var(--green);
+}
+.featured .plan-icon {
+  background: #163c55;
+  color: var(--mint);
 }
 .plan-card h3 {
   font-size: 1.8rem;
@@ -611,20 +654,6 @@ h1 em {
 }
 .plan-card.featured p {
   color: #d1dfcd;
-}
-.plan-card ul {
-  padding: 0;
-  list-style: none;
-  font-size: 0.875rem;
-  margin: 4px 0 20px;
-}
-.plan-card li {
-  padding: 6px 0;
-}
-.plan-card li:before {
-  content: "✓";
-  margin-right: 8px;
-  color: #86a562;
 }
 .plan-price {
   border-top: 1px solid var(--line);
@@ -1209,10 +1238,6 @@ dt {
     max-width: 400px;
     margin-bottom: 12px;
   }
-  .hero-detail {
-    font-size: 0.875rem;
-    max-width: 400px;
-  }
   .hero-actions {
     margin: 20px 0 16px;
     gap: 13px;
@@ -1278,8 +1303,11 @@ dt {
     min-height: 44px;
     min-width: 0;
     font-size: 0.875rem;
-    padding: 8px;
+    padding: 8px 6px;
     flex: 1 1 0;
+    flex-direction: column;
+    gap: 4px;
+    border-radius: 14px;
     white-space: normal;
   }
   .connection-panel {
@@ -1298,12 +1326,14 @@ dt {
   .route-steps strong {
     font-size: 0.875rem;
   }
-  .route-steps li {
-    padding-top: 10px;
+  .route-node {
+    width: 56px;
+    height: 56px;
   }
-  .step-number {
-    font-size: 0.875rem;
-    margin-bottom: 5px;
+  .route-steps li:not(:last-child)::after {
+    top: 28px;
+    left: calc(50% + 34px);
+    right: calc(-50% + 34px);
   }
   .plans-section {
     padding-block: 29px;
@@ -1322,13 +1352,6 @@ dt {
   .plan-card p:not(.eyebrow) {
     font-size: 0.875rem;
     margin-bottom: 7px;
-  }
-  .plan-card ul {
-    margin-block: 3px 12px;
-    font-size: 0.875rem;
-  }
-  .plan-card li {
-    padding-block: 3px;
   }
   .plan-price {
     padding-top: 12px;
@@ -1568,16 +1591,12 @@ dt {
 footer a:focus-visible {
   outline-color: #c7f5b5;
 }
-.featured .plan-index {
-  color: #b6cda2;
-}
 main:focus {
   outline: none;
 }
 
 /* Captions may be smaller than operational text, but remain readable. */
 .eyebrow,
-.plan-index,
 .orbit-caption,
 .visual-label {
   font-size: 0.75rem;

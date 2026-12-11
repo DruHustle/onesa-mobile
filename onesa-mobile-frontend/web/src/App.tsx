@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppAvailability } from "./AppAvailability";
 import { pasofi } from "./pasofi";
 import { describeReadiness, publicLaunchInterestOpen } from "./readiness.mjs";
@@ -7,10 +7,21 @@ import { OnesaLockup } from "./brand/OnesaLockup";
 type DemoTab = "Overview" | "My plan" | "Billing" | "Help";
 type PlanId = "everyday" | "reach" | "family-farm";
 type PathId = "mobile" | "satellite" | "wifi";
+type IconName =
+  | "phone"
+  | "tower"
+  | "globe"
+  | "satellite"
+  | "server"
+  | "wifi"
+  | "router"
+  | "sun"
+  | "home";
 const plans: {
   id: PlanId;
   name: string;
   eyebrow: string;
+  icon: IconName;
   description: string;
   features: string[];
 }[] = [
@@ -18,8 +29,8 @@ const plans: {
     id: "everyday",
     name: "Everyday",
     eyebrow: "Keep it simple",
-    description:
-      "A straightforward mobile plan for the things you do every day.",
+    icon: "sun",
+    description: "A clear plan for every day.",
     features: [
       "Clear allowances and renewal dates",
       "SIM and eSIM options planned",
@@ -30,8 +41,8 @@ const plans: {
     id: "reach",
     name: "Reach",
     eyebrow: "Go further",
-    description:
-      "The mobile experience, with satellite access when a partner can provide it.",
+    icon: "satellite",
+    description: "Your plan, plus satellite when a partner can provide it.",
     features: [
       "Satellite eligibility shown clearly",
       "Supported messaging and apps only",
@@ -42,8 +53,8 @@ const plans: {
     id: "family-farm",
     name: "Family & Farm",
     eyebrow: "Stay close",
-    description:
-      "A proposed way to manage connectivity for your people, wherever you are.",
+    icon: "home",
+    description: "Look after your people and your work from one place.",
     features: [
       "Sponsor a family member’s plan",
       "Separate controls for each line",
@@ -55,7 +66,8 @@ const paths: Record<
   PathId,
   {
     name: string;
-    steps: string[];
+    icon: IconName;
+    steps: { label: string; icon: IconName }[];
     title: string;
     description: string;
     note: string;
@@ -63,26 +75,40 @@ const paths: Record<
 > = {
   mobile: {
     name: "Mobile network",
-    steps: ["Your phone", "Local cell tower", "Host mobile network"],
+    icon: "tower",
+    steps: [
+      { label: "Your phone", icon: "phone" },
+      { label: "Local cell tower", icon: "tower" },
+      { label: "Host mobile network", icon: "globe" },
+    ],
     title: "Your everyday mobile connection.",
     description:
-      "Onesa would provide the app, plan and support. A licensed network partner would provide the mobile service.",
+      "Onesa brings the app, plan and support. A licensed partner runs the network.",
     note: "Host partnership required. No Onesa cellular service is active in this preview.",
   },
   satellite: {
     name: "Direct to satellite",
-    steps: ["Eligible phone", "Starlink satellite", "Partner mobile core"],
+    icon: "satellite",
+    steps: [
+      { label: "Eligible phone", icon: "phone" },
+      { label: "Starlink satellite", icon: "satellite" },
+      { label: "Partner mobile core", icon: "server" },
+    ],
     title: "A planned extension beyond towers.",
     description:
-      "Eligible phones could connect directly to satellites under an approved operator agreement. The phone and network manage the connection.",
+      "Eligible phones could reach satellites directly, under an approved operator agreement.",
     note: "Zimbabwe availability, supported devices and Onesa wholesale access are unverified. Native satellite calls and unrestricted broadband are not promised.",
   },
   wifi: {
     name: "PasoFi Wi-Fi",
-    steps: ["Your phone on Wi-Fi", "PasoFi hotspot", "Site internet connection"],
+    icon: "wifi",
+    steps: [
+      { label: "Your phone on Wi-Fi", icon: "phone" },
+      { label: "PasoFi hotspot", icon: "router" },
+      { label: "Site internet connection", icon: "globe" },
+    ],
     title: "PasoFi community Wi-Fi",
-    description:
-      `${pasofi.introduction} A nearby hotspot connects your phone to the site’s internet connection over Wi-Fi.`,
+    description: pasofi.introduction,
     note: pasofi.status,
   },
 };
@@ -101,6 +127,88 @@ function Arrow() {
       strokeLinejoin="round"
     >
       <path d="M6 18 18 6M6 6h12v12" />
+    </svg>
+  );
+}
+
+/** Decorative line icon; always pair it with visible text. */
+function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
+  const shapes: Record<IconName, ReactNode> = {
+    phone: (
+      <>
+        <rect x="7" y="2.5" width="10" height="19" rx="2.2" />
+        <path d="M11 18.2h2" />
+      </>
+    ),
+    tower: (
+      <>
+        <circle cx="12" cy="9.5" r="1.2" />
+        <path d="M12 11v10.5M8.5 21.5 12 11l3.5 10.5M9.4 18h5.2" />
+        <path d="M8.6 6.2a4.8 4.8 0 0 1 6.8 0M6.2 3.8a8.2 8.2 0 0 1 11.6 0" />
+      </>
+    ),
+    globe: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M3 12h18M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18" />
+      </>
+    ),
+    satellite: (
+      <>
+        <g transform="rotate(45 12 10)">
+          <rect x="10" y="6.5" width="4" height="7" rx="1" />
+          <rect x="3" y="7.5" width="5.5" height="5" rx="0.6" />
+          <rect x="15.5" y="7.5" width="5.5" height="5" rx="0.6" />
+          <path d="M8.5 10H10M14 10h1.5" />
+        </g>
+        <path d="M6 14a4 4 0 0 0 4 4M3 14a7 7 0 0 0 7 7" />
+      </>
+    ),
+    server: (
+      <>
+        <rect x="4" y="4" width="16" height="6.5" rx="1.5" />
+        <rect x="4" y="13.5" width="16" height="6.5" rx="1.5" />
+        <path d="M7.5 7.25h.01M7.5 16.75h.01M11 7.25h5M11 16.75h5" />
+      </>
+    ),
+    wifi: (
+      <>
+        <path d="M2.5 9.2a13.6 13.6 0 0 1 19 0M5.6 12.4a9.2 9.2 0 0 1 12.8 0M8.7 15.6a4.7 4.7 0 0 1 6.6 0" />
+        <circle cx="12" cy="19" r="1" />
+      </>
+    ),
+    router: (
+      <>
+        <rect x="3" y="13" width="18" height="7" rx="2" />
+        <path d="M7 16.5h.01M10.5 16.5h.01M17 13V7.5M14.3 5.4a3.8 3.8 0 0 1 5.4 0" />
+      </>
+    ),
+    sun: (
+      <>
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
+      </>
+    ),
+    home: (
+      <>
+        <path d="M3.5 11 12 4l8.5 7M5.5 9.5V20h13V9.5" />
+        <path d="M10 20v-5.5h4V20" />
+      </>
+    ),
+  };
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {shapes[name]}
     </svg>
   );
 }
@@ -282,12 +390,7 @@ export default function App() {
                   <em>Within reach.</em>
                 </h1>
                 <p className="lead">
-                  A simpler mobile experience. One place for your plan, your
-                  spending and your people.
-                </p>
-                <p className="hero-detail">
-                  We’re preparing mobile service for Zimbabwe. The satellite
-                  agreement is pending, and a launch date has yet to be set.
+                  One app for your plan, your spending and your people.
                 </p>
                 <div className="hero-actions">
                   {interestOpen ? (
@@ -302,8 +405,11 @@ export default function App() {
                   </a>
                 </div>
                 <div className="pasofi-intro">
-                  <a className="pasofi-link" href={pasofi.url}>Visit PasoFi Wi-Fi <Arrow /></a>
-                  <p>{pasofi.introduction} {pasofi.status}</p>
+                  <span className="pasofi-icon"><Icon name="wifi" size={22} /></span>
+                  <div>
+                    <a className="pasofi-link" href={pasofi.url}>Visit PasoFi Wi-Fi <Arrow /></a>
+                    <p>{pasofi.status}</p>
+                  </div>
                 </div>
               </div>
               <div className="hero-visual">
@@ -350,9 +456,6 @@ export default function App() {
                     <p className="eyebrow">From the tower to the stars</p>
                     <h2>Three paths. Different possibilities.</h2>
                   </div>
-                  <p>
-                    See what connects your phone — and what each path needs.
-                  </p>
                 </div>
                 <div
                   className="path-tabs"
@@ -367,6 +470,7 @@ export default function App() {
                       aria-controls="connection-details"
                       onClick={() => setPath(id)}
                     >
+                      <Icon name={paths[id].icon} size={18} />
                       {paths[id].name}
                     </button>
                   ))}
@@ -384,10 +488,12 @@ export default function App() {
                     {path === "wifi" && <a className="pasofi-link" href={pasofi.url}>Visit PasoFi Wi-Fi <Arrow /></a>}
                   </div>
                   <ol className="route-steps">
-                    {connection.steps.map((step, index) => (
-                      <li key={step}>
-                        <span className="step-number">0{index + 1}</span>
-                        <strong>{step}</strong>
+                    {connection.steps.map((step) => (
+                      <li key={step.label}>
+                        <span className="route-node">
+                          <Icon name={step.icon} size={32} />
+                        </span>
+                        <strong>{step.label}</strong>
                       </li>
                     ))}
                   </ol>
@@ -400,10 +506,6 @@ export default function App() {
                   <p className="eyebrow">Choice, without the clutter</p>
                   <h2>Simple choices, shaped around you.</h2>
                 </div>
-                <p>
-                  Concepts to explore. Prices and allowances will follow partner
-                  agreements.
-                </p>
               </div>
               <div className="plan-grid">
                 {plans.map((item) => (
@@ -412,18 +514,13 @@ export default function App() {
                     key={item.id}
                   >
                     <div className="spread">
-                      <p className="eyebrow">{item.eyebrow}</p>
-                      <span className="plan-index">
-                        0{plans.indexOf(item) + 1}
+                      <span className="plan-icon">
+                        <Icon name={item.icon} size={30} />
                       </span>
+                      <p className="eyebrow">{item.eyebrow}</p>
                     </div>
                     <h3>{item.name}</h3>
                     <p>{item.description}</p>
-                    <ul>
-                      {item.features.map((feature) => (
-                        <li key={feature}>{feature}</li>
-                      ))}
-                    </ul>
                     <div className="plan-price">Pricing to be confirmed</div>
                     <button
                       className="button plan-button"
@@ -443,10 +540,6 @@ export default function App() {
                   <br />
                   Clear answers.
                 </h2>
-                <p className="muted">
-                  We are developing the idea openly, with a practical path to
-                  launch.
-                </p>
               </div>
               <div className="answers">
                 <details>
