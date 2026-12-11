@@ -44,7 +44,7 @@ function HomeScreen({
   return (
     <>
       <View style={styles.hero}>
-        <Label light>BUILT AROUND ZIMBABWE</Label>
+        <Label light>ZIMBABWEAN AT HEART</Label>
         <Text accessibilityRole="header" style={styles.heroTitle}>
           A simpler way{"\n"}to stay connected.
         </Text>
@@ -176,7 +176,7 @@ function NetworkScreen() {
   return (
     <>
       <View style={styles.stack}>
-        <Label>KNOW YOUR CONNECTION</Label>
+        <Label>FROM THE TOWER TO THE STARS</Label>
         <Text accessibilityRole="header" style={styles.screenTitle}>
           Three paths.{"\n"}Different possibilities.
         </Text>
@@ -261,7 +261,7 @@ function AccountScreen({
         </View>
         <View style={styles.gridCell}>
           <Card>
-            <Label>WHAT COMES LATER</Label>
+            <Label>THE ROAD AHEAD</Label>
             <Text style={styles.cardHeading}>
               One place for your mobile life.
             </Text>
