@@ -44,7 +44,7 @@ function HomeScreen({
   return (
     <>
       <View style={styles.hero}>
-        <Label light>MADE TO GO FURTHER</Label>
+        <Label light>WHEREVER LIFE LEADS</Label>
         <Text accessibilityRole="header" style={styles.heroTitle}>
           A simpler way{"\n"}to stay connected.
         </Text>
