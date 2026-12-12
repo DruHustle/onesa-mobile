@@ -380,16 +380,6 @@ export const styles = StyleSheet.create({
     color: colors.forest,
     letterSpacing: -0.6,
   },
-  features: { gap: 8 },
-  feature: { flexDirection: "row", gap: 8 },
-  featureDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: colors.green,
-    marginTop: 8,
-  },
-  featureText: { flex: 1, fontSize: 14, lineHeight: 21, color: colors.ink },
   notice: {
     borderLeftWidth: 3,
     borderLeftColor: colors.mint,
