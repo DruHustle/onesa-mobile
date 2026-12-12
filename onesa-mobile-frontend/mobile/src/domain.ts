@@ -3,22 +3,19 @@ export const PLANS = [
     id: 'everyday',
     name: 'Everyday',
     eyebrow: 'THE SIMPLE START',
-    summary: 'A clear monthly mobile plan for daily life.',
-    features: ['One understandable allowance', 'Usage and bills in one place', 'Optional renewal, under your control'],
+    summary: 'A clear plan for every day.',
   },
   {
     id: 'reach',
     name: 'Reach',
     eyebrow: 'THE SATELLITE AMBITION',
-    summary: 'Explore future connectivity beyond terrestrial coverage.',
-    features: ['A proposed satellite add-on', 'Availability must be confirmed', 'Device and network eligibility apply'],
+    summary: 'Your plan, plus satellite when a partner can provide it.',
   },
   {
     id: 'family-farm',
     name: 'Family & Farm',
     eyebrow: 'FOR PEOPLE YOU SUPPORT',
-    summary: 'A proposed way to manage several lines together.',
-    features: ['Individual line allowances', 'Simple spending controls', 'Pay for a family member’s service'],
+    summary: 'Look after your people and your work from one place.',
   },
 ] as const;
 
@@ -82,16 +79,16 @@ export const NETWORK_FACTS = [
   {
     title: 'Mobile network',
     tag: 'HOST PARTNER REQUIRED',
-    description: 'Your phone connects to a mobile operator’s terrestrial network. Onesa needs a licensed host network and a commercial agreement before offering service.',
+    description: 'Onesa brings the app, plan and support. A licensed partner runs the network.',
   },
   {
     title: 'Direct to phone',
     tag: 'NOT CONFIRMED FOR ONESA',
-    description: 'Satellite mobile service can connect eligible phones directly where the operator, device and local approvals support it. Clear sky visibility and service limits matter.',
+    description: 'Eligible phones could reach satellites directly, under an approved operator agreement.',
   },
   {
     title: 'PasoFi Wi-Fi',
     tag: 'COMMUNITY HOTSPOTS',
-    description: `Your phone connects to a nearby PasoFi hotspot over Wi-Fi. ${PASOFI.status}`,
+    description: `Connect to a nearby PasoFi hotspot. ${PASOFI.status}`,
   },
 ] as const;

@@ -50,8 +50,7 @@ function HomeScreen({
         </Text>
         <View style={styles.heroRule} />
         <Text style={styles.heroBody}>
-          A mobile service designed around clear plans, easy control and the
-          ambition to reach further.
+          One app for your plan, your spending and your people.
         </Text>
       </View>
 
@@ -77,15 +76,9 @@ function HomeScreen({
       <Card>
         <View style={styles.steps}>
           {[
-            ["Choose your plan", "Clear allowances and renewal choices."],
-            [
-              "Verify your identity",
-              "A future registration flow agreed with the licensed host.",
-            ],
-            [
-              "Activate your line",
-              "Available only after approvals and partner integration.",
-            ],
+            ["Choose your plan", "Clear and simple."],
+            ["Verify your identity", "When registration opens."],
+            ["Activate your line", "After partner approval."],
           ].map(([title, detail], index) => (
             <View key={title} style={styles.step}>
               <Text style={styles.stepNumber}>{index + 1}</Text>
@@ -119,8 +112,7 @@ function PlansScreen({
           Keep it simple.
         </Text>
         <Text style={styles.body}>
-          Explore three starting ideas. Prices, allowances and launch
-          availability will follow confirmed partner terms.
+          Three starting ideas. Prices follow partner terms.
         </Text>
       </View>
       {selectedPlan && (
@@ -144,14 +136,6 @@ function PlansScreen({
               </Tag>
             </View>
             <Text style={styles.body}>{plan.summary}</Text>
-            <View style={styles.features}>
-              {plan.features.map((feature) => (
-                <View key={feature} style={styles.feature}>
-                  <View style={styles.featureDot} />
-                  <Text style={styles.featureText}>{feature}</Text>
-                </View>
-              ))}
-            </View>
             <Button
               secondary={plan.id === selectedPlanId}
               accessibilityLabel={`${plan.id === selectedPlanId ? "Selected" : "Preview"} ${plan.name} concept. No purchase.`}
@@ -164,10 +148,7 @@ function PlansScreen({
           </Card>
         ))}
       </View>
-      <Text style={styles.small}>
-        Selections stay in memory for this app session only. These concepts are
-        not offers for sale.
-      </Text>
+      <Text style={styles.small}>Concepts, not offers for sale.</Text>
     </>
   );
 }
@@ -180,15 +161,11 @@ function NetworkScreen() {
         <Text accessibilityRole="header" style={styles.screenTitle}>
           Three paths.{"\n"}Different possibilities.
         </Text>
-        <Text style={styles.body}>
-          A clear explanation of the network options being explored for Onesa.
-        </Text>
       </View>
       <Card tinted>
         <Tag tone="amber">NO LIVE NETWORK DATA</Tag>
         <Text style={styles.strongBody}>
-          This preview does not detect your mobile carrier or satellite
-          connection.
+          This preview can’t see your network.
         </Text>
         <Text style={styles.body}>
           {liveActionAvailability("connect-satellite").reason}
@@ -206,9 +183,8 @@ function NetworkScreen() {
           Your phone and network control the connection.
         </Text>
         <Text style={styles.small}>
-          An account app cannot switch on satellite service by itself. A partner
-          agreement, local authorisation and supported device are needed. Native
-          calling, data and messaging may have different availability.
+          Satellite service needs a partner agreement, local approval and a
+          supported phone. No app can switch it on.
         </Text>
       </View>
     </>
@@ -254,8 +230,8 @@ function AccountScreen({
             <Label>YOUR PRIVACY</Label>
             <Text style={styles.cardHeading}>No personal details needed.</Text>
             <Text style={styles.body}>
-              This preview has no sign-up form, analytics, identity upload or
-              payment collection. Your plan choice is kept only in app memory.
+              No sign-up, tracking or payment. Your plan choice stays in this
+              app session.
             </Text>
           </Card>
         </View>
@@ -266,8 +242,8 @@ function AccountScreen({
               One place for your mobile life.
             </Text>
             <Text style={styles.body}>
-              Identity, billing, usage and support can be connected after
-              network, regulatory and provider agreements are confirmed.
+              Billing, usage and support follow once partners and approvals
+              are in place.
             </Text>
           </Card>
         </View>
