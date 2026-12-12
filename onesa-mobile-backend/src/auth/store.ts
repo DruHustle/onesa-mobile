@@ -97,6 +97,8 @@ export class AuthStore {
       // A managed customer session may hold one sealed provider refresh token. It is
       // deleted with its session; the access token it renews stays in the session row.
       "CREATE TABLE IF NOT EXISTS mobile_auth_renewals (session_id TEXT PRIMARY KEY REFERENCES mobile_auth_sessions(id) ON DELETE CASCADE, refresh_token TEXT NOT NULL, access_expires_at INTEGER NOT NULL) STRICT",
+      // Browser sign-out hint (sealed ID token), removed with its session.
+      "CREATE TABLE IF NOT EXISTS mobile_auth_logout_hints (session_id TEXT PRIMARY KEY REFERENCES mobile_auth_sessions(id) ON DELETE CASCADE, id_token TEXT NOT NULL) STRICT",
       "CREATE TABLE IF NOT EXISTS mobile_auth_limits (key_hash TEXT PRIMARY KEY, hits INTEGER NOT NULL, until_at INTEGER NOT NULL) STRICT",
       "CREATE TABLE IF NOT EXISTS mobile_auth_events (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, subject TEXT, action TEXT NOT NULL, outcome TEXT NOT NULL) STRICT",
     ].join(";") + ";");
@@ -149,6 +151,13 @@ export class AuthStore {
   }
   addRenewal(sessionId: string, refreshToken: string, accessExpiresAt: number): void {
     this.db.prepare("INSERT INTO mobile_auth_renewals(session_id,refresh_token,access_expires_at) VALUES(?,?,?)").run(sessionId, refreshToken, accessExpiresAt);
+  }
+  addLogoutHint(sessionId: string, sealedIdToken: string): void {
+    this.db.prepare("INSERT INTO mobile_auth_logout_hints(session_id,id_token) VALUES(?,?)").run(sessionId, sealedIdToken);
+  }
+  logoutHint(sessionId: string): string | undefined {
+    const row = this.db.prepare("SELECT id_token FROM mobile_auth_logout_hints WHERE session_id=?").get(sessionId) as { id_token: string } | undefined;
+    return row?.id_token;
   }
   renewal(sessionId: string): RenewalRow | undefined {
     return this.db.prepare("SELECT * FROM mobile_auth_renewals WHERE session_id=?").get(sessionId) as RenewalRow | undefined;
