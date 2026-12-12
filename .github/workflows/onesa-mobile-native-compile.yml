@@ -205,7 +205,7 @@ jobs:
         done
         [[ "$booted" == true ]] || { echo "No fully booted iPhone simulator is available." >&2; exit 1; }
         xcrun simctl install "$device" .validation/ios-build/Build/Products/Release-iphonesimulator/OnesaMobilePreview.app
-        xcrun simctl launch "$device" eu.onesa.mobile.preview
+        xcrun simctl launch "$device" eu.onesa.mobile
         cat > "$RUNNER_TEMP/read-release-screen.swift" <<'SWIFT'
         import Foundation
         import Vision

@@ -1,6 +1,6 @@
 # Onesa Mobile native app
 
-Independent Expo / React Native customer app for **iPhone, iPad and Android**, with generated native projects and an authenticated API connection. The preview bundle identifiers remain `eu.onesa.mobile.preview` so lab builds are distinct from any future commercial app.
+Independent Expo / React Native customer app for **iPhone, iPad and Android**, with generated native projects and an authenticated API connection. Store builds use the permanent identifier `eu.onesa.mobile` on iOS and Android, named **Onesa Mobile**. Only the owner-signed lab APK keeps `eu.onesa.mobile.preview`, so it can sit beside the store app.
 
 ## Implemented journeys
 
