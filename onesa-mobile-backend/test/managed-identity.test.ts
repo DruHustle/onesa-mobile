@@ -54,6 +54,7 @@ const access = (extra: JWTPayload = {}) => {
 };
 test("managed Mobile web callback returns to its section, retains the stable account and reads its session after an offline API restart", async () => {
   let grant:JWTPayload={};
+  const issuedIdTokens: string[] = [];
   const root = mkdtempSync(join(tmpdir(), "onesa-mobile-oidc-"));
   const options: AuthConfig = {
     mode: "production",
@@ -95,6 +96,7 @@ test("managed Mobile web callback returns to its section, retains the stable acc
       iat: now,
       exp: now + 180,
     });
+    issuedIdTokens.push(id);
     return Response.json({
       token_type: "Bearer",
       id_token: id,
@@ -123,6 +125,11 @@ test("managed Mobile web callback returns to its section, retains the stable acc
       url: callback,
       flowCookie: start.flowCookie,
     });
+    const browserIdToken = issuedIdTokens.at(-1)!;
+    const hints = () => Number(auth.store.db.prepare("SELECT count(*) AS n FROM mobile_auth_logout_hints").get()?.n);
+    assert.equal(hints(), 1);
+    // Stored sealed, never as the raw token.
+    assert.doesNotMatch(String(auth.store.db.prepare("SELECT id_token FROM mobile_auth_logout_hints").get()?.id_token), /^eyJ/);
     assert.equal(result.returnTo, "/account/#help");
     assert.equal(result.session.subject, uid);
     const verifier = randomBytes(32).toString("base64url"),
@@ -148,6 +155,8 @@ test("managed Mobile web callback returns to its section, retains the stable acc
     });
     const redirect = new URL(finished.nativeRedirect!);
     assert.equal(redirect.protocol, "onesamobile:");
+    // The native app never signs out through Auth0's browser page.
+    assert.equal(hints(), 1);
     const code = redirect.searchParams.get("code")!;
     const nativeSession = await auth.exchangeNative({
       code,
@@ -165,6 +174,7 @@ test("managed Mobile web callback returns to its section, retains the stable acc
     assert.equal(staffLogin.session.role,"admin");
     assert.equal(staffLogin.session.subject,uid);
     assert.equal((await auth.authenticate({cookie:"__Host-onesa_mobile_session="+staffLogin.token}))?.role,"admin");
+    assert.equal(hints(), 2);
     await assert.rejects(
       auth.exchangeNative({ code, state: nativeState, verifier }),
     );
@@ -191,10 +201,13 @@ test("managed Mobile web callback returns to its section, retains the stable acc
     const browserLogout = new URL(signedOut.browserLogoutUrl!);
     assert.equal(browserLogout.origin + browserLogout.pathname, issuer + "oidc/logout");
     assert.deepEqual(Object.fromEntries(browserLogout.searchParams), {
+      id_token_hint: browserIdToken,
       client_id: config.clientId,
       post_logout_redirect_uri: origin + "/",
     });
     assert.equal(await auth.authenticate(presented), null);
+    // The signed-out session's hint is gone; the staff browser session keeps its own.
+    assert.equal(hints(), 1);
     assert.deepEqual(await auth.logoutPresented(presented, { origin }), { centralRevocation: "not_applicable" });
     assert.deepEqual(await auth.logoutPresented({ authorization: "Bearer " + nativeSession.token }, {}), {
       centralRevocation: "not_applicable",

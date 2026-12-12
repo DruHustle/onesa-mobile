@@ -6,11 +6,16 @@ import { AuthError, isRole, isStaff, type AuthPrincipal, type OnesaConfig, type 
 const MAX_RESPONSE = 65_536;
 // Opaque provider refresh tokens. The bound only rejects malformed responses.
 const refreshPattern = /^[\x21-\x7e]{16,2048}$/;
+// A compact JWS, bounded so a stored hint stays small.
+const idTokenPattern = /^[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}$/;
+const ID_TOKEN_MAX = 8192;
 export interface OnesaGrant {
   readonly accessToken: string;
   readonly subject: string;
   /** Present only for a managed customer sign-in whose API allows offline access. */
   readonly refreshToken?: string;
+  /** The verified ID token, kept only so browser sign-out can name the session to Auth0. */
+  readonly idToken?: string;
 }
 export interface OnesaRenewal {
   readonly accessToken: string;
@@ -109,9 +114,16 @@ export class OnesaIdentity {
       this.managed=new ManagedAccess(config,db,async()=>bounded(await fetch(config.issuer+".well-known/jwks.json",{redirect:"error",signal:AbortSignal.timeout(5000)})));
     }
   }
-  browserLogoutUrl(publicOrigin: string): string | undefined {
+  /** Whether sign-in should keep the ID token for a later browser sign-out. */
+  get keepsLogoutHint(): boolean {
+    return this.config.browserLogout === true && this.managed !== undefined;
+  }
+  browserLogoutUrl(publicOrigin: string, idToken?: string): string | undefined {
     if (!this.config.browserLogout || !this.managed) return undefined;
     const url = new URL("oidc/logout", this.config.issuer);
+    // With the session's ID token, Auth0 ends that session without asking the
+    // customer to confirm a second sign-out on its own page.
+    if (idToken) url.searchParams.set("id_token_hint", idToken);
     url.searchParams.set("client_id", this.config.clientId);
     url.searchParams.set("post_logout_redirect_uri", new URL("/", publicOrigin).href);
     return url.href;
@@ -186,7 +198,10 @@ export class OnesaIdentity {
       const subject=this.managed ? (await this.managed.verify(tokens.access_token,claims.sub)).subject : claims.sub;
       const refreshToken = this.managed && input.surface === "customer" && typeof tokens.refresh_token === "string" &&
         refreshPattern.test(tokens.refresh_token) ? tokens.refresh_token : undefined;
-      return { accessToken: tokens.access_token, subject, ...(refreshToken ? { refreshToken } : {}) };
+      // openid-client has verified this ID token's signature, issuer, audience and nonce.
+      const idToken = this.keepsLogoutHint && typeof tokens.id_token === "string" && tokens.id_token.length <= ID_TOKEN_MAX && idTokenPattern.test(tokens.id_token)
+        ? tokens.id_token : undefined;
+      return { accessToken: tokens.access_token, subject, ...(refreshToken ? { refreshToken } : {}), ...(idToken ? { idToken } : {}) };
     } catch {
       throw new AuthError(401, "AUTH_CALLBACK_REJECTED", "Onesa sign-in could not be completed. Start again.");
     }
