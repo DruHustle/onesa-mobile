@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
+import { listen } from "./listen.ts";
 import { createPlatformServer } from "../src/platform/http.ts";
 import { loadPlatformConfig } from "../src/platform/config.ts";
 import { totpAt } from "../src/auth/crypto.ts";
@@ -97,12 +98,7 @@ async function call(
   };
 }
 before(async () => {
-  await new Promise<void>((resolve) =>
-    instance.server.listen(0, "127.0.0.1", resolve),
-  );
-  const address = instance.server.address();
-  assert.ok(address && typeof address === "object");
-  base = "http://127.0.0.1:" + address.port;
+  base = await listen(instance.server);
   customerCredentials = await instance.auth.createLabUser({
     username: "http-customer",
     displayName: "HTTP test customer",

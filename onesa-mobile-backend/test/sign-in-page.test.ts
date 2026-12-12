@@ -4,6 +4,7 @@ import { get } from "node:http";
 import { test } from "node:test";
 import { OnesaIdentity } from "../src/auth/onesa.ts";
 import { AuthError } from "../src/auth/service.ts";
+import { listen } from "./listen.ts";
 import { createPlatformServer } from "../src/platform/http.ts";
 
 test("interactive sign-in failures offer workspace recovery without exposing handoff data", async t => {
@@ -18,11 +19,8 @@ test("interactive sign-in failures offer workspace recovery without exposing han
       redirectUri: publicOrigin + "/api/v1/auth/onesa/callback",
     },
   });
-  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
   t.after(() => new Promise<void>(resolve => server.close(() => resolve())));
-  const address = server.address();
-  assert.ok(address && typeof address === "object");
-  const base = "http://127.0.0.1:" + address.port;
+  const base = await listen(server);
   async function navigate(path: string, headers: Record<string, string> = {}) {
     const reply = await new Promise<import("node:http").IncomingMessage>((resolve, reject) => {
       get(base + path, { headers: { Accept: "text/html,application/xhtml+xml,*/*;q=0.8", "Sec-Fetch-Mode": "navigate", ...headers } }, resolve)

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { request as httpRequest, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { listen } from "./listen.ts";
 import { after, before, describe, it } from "node:test";
 import { createAppServer } from "../src/app.ts";
 import { loadConfig } from "../src/config.ts";
@@ -8,15 +8,8 @@ import type { catalog as catalogFixture, demoAccount as demoAccountFixture, read
 
 interface ErrorEnvelope { error: { code: string; message: string } }
 
-async function listen(server: Server): Promise<string> {
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", resolve);
-  });
-  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-}
-
 async function close(server: Server): Promise<void> {
+  if (!server.listening) return;
   server.closeAllConnections();
   await new Promise<void>((resolve, reject) => {
     server.close((error) => error ? reject(error) : resolve());
