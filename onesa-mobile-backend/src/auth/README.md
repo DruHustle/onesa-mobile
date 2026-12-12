@@ -122,6 +122,12 @@ token expires.
   Allow the exact Mobile public landing URL (including the trailing slash) in
   that Auth0 application's Allowed Logout URLs before enabling this option.
   The browser handoff uses the configured issuer's `/oidc/logout` endpoint.
+  With this option on, a browser sign-in keeps its verified ID token, sealed
+  with the auth encryption key, in `mobile_auth_logout_hints`. The row is deleted
+  with its session. Sign-out sends it as `id_token_hint`, so Auth0 ends that
+  session without its own "log out?" confirmation page. Native sign-ins keep no
+  hint. If a hint is missing or can't be opened, sign-out still completes, and
+  Auth0 shows its confirmation page.
   Provider completion is separate from local and legacy token revocation.
 - Use `publicSession` for responses; never serialize a raw session row, flow,
   password hash, authenticator seed, encryption key or upstream token.
