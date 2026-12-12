@@ -106,7 +106,7 @@ npm ci
 EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:8080/api npm start -- --localhost
 ```
 
-Open **Onesa Mobile Preview** on the connected phone. The two forwarded ports allow the debug app to reach Metro and the synthetic account API without changing the lab's public-network exposure. If an earlier debug install has a different debug signing certificate, use a deliberately managed test-device installation process; do not erase an existing app's data blindly. The release signing identity and physical iOS signing are separate owner-controlled steps.
+Open **Onesa Mobile** on the connected phone. The two forwarded ports allow the debug app to reach Metro and the synthetic account API without changing the lab's public-network exposure. If an earlier debug install has a different debug signing certificate, use a deliberately managed test-device installation process; do not erase an existing app's data blindly. The release signing identity and physical iOS signing are separate owner-controlled steps.
 
 Record the source/build ID, exact phone/OS, launch behavior, readable text, sign-in, session switch/logout, draft clearing, offline recovery and a synthetic account export. Test loss of the USB/data path and reconnection. Complete the hardware acceptance rows with actual observations; a successful compiler job does not complete them. After the session, remove the two forwards and revoke USB-debugging trust when the test-device policy requires it:
 

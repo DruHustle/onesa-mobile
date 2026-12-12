@@ -87,9 +87,15 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    namespace 'eu.onesa.mobile.preview'
+    namespace 'eu.onesa.mobile'
     defaultConfig {
-        applicationId 'eu.onesa.mobile.preview'
+        // Permanent store identity for Google Play and the release contract.
+        applicationId 'eu.onesa.mobile'
+        // The owner-signed lab APK keeps its own identity, so it can be
+        // installed beside the store app without a signature conflict.
+        if (findProperty('onesaLabPreview') == 'true') {
+            applicationIdSuffix '.preview'
+        }
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
