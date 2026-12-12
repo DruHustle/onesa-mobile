@@ -6,6 +6,7 @@ import { AuthService, AuthError, type AuthConfig } from "../src/auth/service.ts"
 import { OnesaIdentity, validateOnesaAssertion, validateOnesaConfig } from "../src/auth/onesa.ts";
 import type { OnesaConfig, Role, Surface } from "../src/auth/types.ts";
 
+import { listen } from "./listen.ts";
 import { createPlatformServer } from "../src/platform/http.ts";
 
 const keys = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -254,11 +255,8 @@ test("verified Portal customer can manage launch interest through production HTT
       host: "127.0.0.1", port: 0, trustedProxyIps: [], onesa: client,
       encryptionKey: randomBytes(32).toString("hex"),
     });
-    await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
     try {
-      const address = server.address();
-      assert.ok(address && typeof address === "object");
-      const base = "http://127.0.0.1:" + address.port;
+      const base = await listen(server);
       const start = await localFetch(base + "/v1/auth/onesa/start?surface=customer&section=help", { redirect: "manual" });
       assert.equal(start.status, 302);
       const authorization = new URL(start.headers.get("location")!);
