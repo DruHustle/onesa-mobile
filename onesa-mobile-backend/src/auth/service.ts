@@ -193,7 +193,7 @@ export class AuthService {
       return {...principal,role:"customer"};
     return principal;
   }
-  private issue(principal: AuthPrincipal, surface: Surface, userRevision: number | null, onesaAccessToken: string | null, refreshToken?: string): AuthIssue {
+  private issue(principal: AuthPrincipal, surface: Surface, userRevision: number | null, onesaAccessToken: string | null, refreshToken?: string, idToken?: string): AuthIssue {
     const token = randomToken(), id = randomUUID(), csrfToken = randomToken();
     // A renewable session lasts until the sign-in limit; each access token it
     // holds is still short-lived and is renewed through the provider's policy.
@@ -205,9 +205,10 @@ export class AuthService {
       authenticated_at: principal.authenticatedAt, expires_at: expiresAt, user_revision: userRevision,
       onesa_access_token: onesaAccessToken ? seal(onesaAccessToken, this.store.key) : null, surface,
     };
-    if (renewable) this.store.transaction(() => {
+    if (renewable || idToken) this.store.transaction(() => {
       this.store.addSession(row);
-      this.store.addRenewal(id, seal(refreshToken, this.store.key), principal.expiresAt);
+      if (renewable) this.store.addRenewal(id, seal(refreshToken, this.store.key), principal.expiresAt);
+      if (idToken) this.store.addLogoutHint(id, seal(idToken, this.store.key));
     });
     else this.store.addSession(row);
     this.store.record(principal.subject, "session.created", "success");
@@ -365,6 +366,11 @@ export class AuthService {
     }
     return { centralRevocation: "not_applicable" };
   }
+  /** A damaged hint only costs the customer Auth0's confirmation page, never the sign-out. */
+  private openHint(sealed: string | undefined): string | undefined {
+    if (!sealed) return undefined;
+    try { return unseal(sealed, this.store.key); } catch { return undefined; }
+  }
   async logout(session: AuthSession): Promise<LogoutResult> {
     const row = this.store.db.prepare("SELECT * FROM mobile_auth_sessions WHERE id=?").get(session.id) as SessionRow | undefined;
     return this.destroySession(row);
@@ -377,9 +383,11 @@ export class AuthService {
     else if (input.origin !== undefined) this.assertOrigin(input.origin);
     const row = token ? this.store.sessionByHash(digest(token)) : undefined;
     if (row && transport === "cookie" && (!input.csrfToken || !constantEqual(row.csrf, input.csrfToken))) throw new AuthError(403, "CSRF_INVALID");
+    // Read before deletion: the hint is removed with its session.
+    const sealedHint = row && transport === "cookie" ? this.store.logoutHint(row.id) : undefined;
     const result = await this.destroySession(row);
     const browserLogoutUrl = transport === "cookie" && input.origin === this.config.publicOrigin && row?.source === "onesa"
-      ? this.identity?.browserLogoutUrl(this.config.publicOrigin)
+      ? this.identity?.browserLogoutUrl(this.config.publicOrigin, this.openHint(sealedHint))
       : undefined;
     return browserLogoutUrl ? { ...result, browserLogoutUrl } : result;
   }
@@ -411,13 +419,16 @@ export class AuthService {
     if (!state || !tokenPattern.test(state) || !cookie) throw new AuthError(400, "AUTH_FLOW_INVALID", "Start a new sign-in from this browser.");
     const flow = this.store.takeFlow(digest(state), digest(cookie), nowSeconds());
     if (!flow) throw new AuthError(400, "AUTH_FLOW_INVALID", "This sign-in has expired or was already used.");
-    const { accessToken, subject, refreshToken } = await this.identity.exchange({
+    const { accessToken, subject, refreshToken, idToken } = await this.identity.exchange({
       url: input.url, state, nonce: flow.nonce, verifier: unseal(flow.verifier, this.store.key), surface: flow.surface,
     });
     const principal = await this.identity.inspect(accessToken);
     if (!principal || principal.subject !== subject || !surfaceMatches(principal.role, flow.surface)) throw new AuthError(403, "PRODUCT_ACCESS_REQUIRED");
     if (flow.surface === "staff" && (!principal.mfa || nowSeconds() - principal.authenticatedAt > 300)) throw new AuthError(403, "MFA_REQUIRED");
-    const issue = this.issue(principal, flow.surface, null, accessToken, flow.surface === "customer" ? refreshToken : undefined);
+    // Only a browser session signs out through Auth0's page; the native app keeps no hint.
+    const native = Boolean(flow.native_challenge && flow.native_state);
+    const issue = this.issue(principal, flow.surface, null, accessToken, flow.surface === "customer" ? refreshToken : undefined,
+      native ? undefined : idToken);
     if (flow.native_challenge && flow.native_state) {
       const code = randomToken();
       this.store.db.prepare("INSERT INTO mobile_auth_handoffs VALUES(?,?,?,?,?)").run(digest(code), flow.native_challenge, flow.native_state, seal(issue.token, this.store.key), nowSeconds() + 60);
