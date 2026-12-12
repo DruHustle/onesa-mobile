@@ -1,6 +1,6 @@
 # Apple device archive and TestFlight
 
-The native app uses bundle ID `eu.onesa.mobile.preview` for iPhone and iPad. Run these commands on macOS from `onesa-mobile-frontend/mobile` after installing locked dependencies and pods. The generic device check compiles against the iPhoneOS SDK and verifies the ARM64 executable, bundle identity and embedded JavaScript.
+The native app uses the permanent store bundle ID `eu.onesa.mobile` for iPhone and iPad. Its App Store Connect record and on-device name are **Onesa Mobile**. Run these commands on macOS from `onesa-mobile-frontend/mobile` after installing locked dependencies and pods. The generic device check compiles against the iPhoneOS SDK and verifies the ARM64 executable, bundle identity and embedded JavaScript.
 
 ```bash
 bash ../../scripts/ios-device-distribution.sh check "$PWD/OnesaMobilePreview-unsigned.xcarchive"
