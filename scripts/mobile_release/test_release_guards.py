@@ -92,6 +92,18 @@ class SourceGuardTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             source_guard.verify(self.config, self.work, self.root)
 
+    def test_cocoapods_may_only_normalize_app_info_plist_serialization(self):
+        info = self.root / source_guard.app_info_path(self.config)
+        original = plistlib.loads(info.read_bytes())
+        normalized = plistlib.dumps(original, fmt=plistlib.FMT_XML, sort_keys=False)
+        info.write_bytes(normalized.replace(b"</dict>", b"\n</dict>"))
+        allowed = source_guard.preparation_paths(self.config, "ios", "pods")
+        source_guard.verify(self.config, self.work, self.root, stage="pods", allowed=allowed)
+        original["CFBundleVersion"] = "999"
+        info.write_bytes(plistlib.dumps(original))
+        with self.assertRaisesRegex(ValueError, "may only normalize"):
+            source_guard.verify(self.config, self.work, self.root, stage="pods", allowed=allowed)
+
     def test_signing_project_scope_cannot_accept_simultaneous_application_edit(self):
         project = self.root / source_guard.project_path(self.config)
         project.write_text("synthetic manual signing settings\n")

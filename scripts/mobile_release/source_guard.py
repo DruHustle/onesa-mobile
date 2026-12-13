@@ -34,6 +34,27 @@ def generated_path(config, path):
     return path == mobile + "ios/Podfile.lock" or path.startswith(mobile + "ios/" + config["scheme"] + ".xcworkspace/")
 
 
+
+def app_info_path(config):
+    if config["framework"] == "capacitor":
+        return config["mobilePath"] + "/ios/App/App/Info.plist"
+    return config["mobilePath"] + "/ios/" + config["scheme"] + "/Info.plist"
+
+
+def validate_info_plist_normalization(config, root, expected, actual, path):
+    before, after = expected["files"].get(path), actual["files"].get(path)
+    require(before and after and before["mode"] == after["mode"] == "100644",
+            "CocoaPods may not delete, replace or change the app Info.plist mode")
+    try:
+        original = plistlib.loads(git(root, "show", expected["sourceSha"] + ":" + path))
+        prepared = plistlib.loads((root / path).read_bytes())
+    except (ValueError, TypeError, OverflowError, plistlib.InvalidFileException):
+        raise ValueError("App Info.plist normalization produced an invalid plist") from None
+    require(plistlib.dumps(original, fmt=plistlib.FMT_BINARY, sort_keys=True)
+            == plistlib.dumps(prepared, fmt=plistlib.FMT_BINARY, sort_keys=True),
+            "CocoaPods may only normalize app Info.plist serialization")
+
+
 def privacy_path(config):
     if config["framework"] == "expo":
         return config["mobilePath"] + "/ios/" + config["scheme"] + "/PrivacyInfo.xcprivacy"
@@ -218,6 +239,11 @@ def verify(config, work, root, *, stage=None, allowed=()):
             and added == ({privacy} if new_privacy else set()), "Prepared source identity changed")
     changed = {name for name, value in actual["files"].items()
                if name not in expected["files"] or value != expected["files"][name]}
+    info = app_info_path(config)
+    if info in changed and stage == "pods":
+        require(info in allowed,
+                "App Info.plist normalization is not authorized at this CocoaPods checkpoint")
+        validate_info_plist_normalization(config, root, expected, actual, info)
     privacy_evidence = None
     if privacy in changed or (privacy is not None and stage == "pods"):
         require(stage == "pods" and privacy in allowed, "Privacy aggregation is permitted only at the CocoaPods checkpoint")
@@ -251,7 +277,8 @@ def preparation_paths(config, platform, stage):
     if stage == "pods":
         require(platform == "ios", "CocoaPods preparation applies only to iOS")
         paths = [project_path(config), mobile + "ios/Podfile.lock",
-                 mobile + "ios/" + config["scheme"] + ".xcworkspace/contents.xcworkspacedata"]
+                 mobile + "ios/" + config["scheme"] + ".xcworkspace/contents.xcworkspacedata",
+                 app_info_path(config)]
         if privacy_path(config):
             paths.append(privacy_path(config))
         return paths
