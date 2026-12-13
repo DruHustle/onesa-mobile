@@ -107,13 +107,15 @@ remain applicable before distribution.
 
 ## Store identity
 
-Store builds use the permanent identifier `eu.onesa.mobile` on both platforms: the
-iOS bundle ID and the Android `applicationId`. A store identifier cannot change
-after its first upload. Create the App Store Connect record and the Google Play app
-for `eu.onesa.mobile`, both named **Onesa Mobile**, which matches the on-device
-display name. The owner-signed lab APK (`android-preview-apk.yml`) keeps
-`eu.onesa.mobile.preview`, built with `-PonesaLabPreview=true`, so it installs beside
-the store app without a signature conflict. Store builds never set that property.
+Both platforms use `onesa.mobile` and the display name **Onesa Mobile**.
+Before signing, verify the numeric store records, provisioning profile and
+Play permissions belong to that exact identifier. A record created under a
+different package cannot receive this build. The sign-in and registration
+scheme remains `onesamobile`.
+
+The Android lab workflow builds `onesa.mobile.preview` with
+`-PonesaLabPreview=true`. It can be installed alongside the store app.
+Store builds omit this property.
 
 See `.github/mobile-release.json` for this product's package, Xcode target and app ID.
 A mismatched package, version, signing certificate, Apple team or provisioning

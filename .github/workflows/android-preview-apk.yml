@@ -20,8 +20,8 @@ concurrency:
 env:
   CI: '1'
   EXPO_NO_TELEMETRY: '1'
-  # The lab APK keeps its own identity beside the eu.onesa.mobile store app.
-  APP_ID: eu.onesa.mobile.preview
+  # The lab APK keeps its own identity beside the onesa.mobile store app.
+  APP_ID: onesa.mobile.preview
   APK_NAME: OnesaMobilePreview-64bit.apk
   MOBILE: onesa-mobile-frontend/mobile
 jobs:
@@ -96,7 +96,7 @@ jobs:
           disable-animations: true
           script: |
             adb install "$RUNNER_TEMP/disposable-qualification.apk"
-            adb shell am start -W -n "$APP_ID/eu.onesa.mobile.MainActivity" | tee "$RUNNER_TEMP/launch.txt"
+            adb shell am start -W -n "$APP_ID/onesa.mobile.MainActivity" | tee "$RUNNER_TEMP/launch.txt"
             grep -F 'Status: ok' "$RUNNER_TEMP/launch.txt"
             sleep 8
             adb shell pidof "$APP_ID"
