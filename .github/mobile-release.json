@@ -3,7 +3,7 @@
   "repository": "DruHustle/onesa-mobile",
   "mobilePath": "onesa-mobile-frontend/mobile",
   "framework": "expo",
-  "appId": "eu.onesa.mobile",
+  "appId": "onesa.mobile",
   "scheme": "OnesaMobilePreview",
   "xcodeKind": "workspace",
   "xcodeContainer": "ios/OnesaMobilePreview.xcworkspace",

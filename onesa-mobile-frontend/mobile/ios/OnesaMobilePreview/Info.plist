@@ -28,7 +28,7 @@
         <key>CFBundleURLSchemes</key>
         <array>
           <string>onesamobile</string>
-          <string>eu.onesa.mobile</string>
+          <string>onesa.mobile</string>
         </array>
       </dict>
     </array>

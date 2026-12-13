@@ -1,4 +1,4 @@
-package eu.onesa.mobile
+package onesa.mobile
 
 import android.app.Application
 import android.content.res.Configuration

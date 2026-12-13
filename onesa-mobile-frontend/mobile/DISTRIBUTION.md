@@ -4,7 +4,7 @@ The website displays two platform entries in `onesa-mobile-frontend/web/src/app-
 
 ## Android preview
 
-The **Android preview APK** workflow compiles the release variant with `-PonesaLabPreview=true`, which keeps the lab identity `eu.onesa.mobile.preview` beside the store app `eu.onesa.mobile`. JavaScript is bundled inside the package. The APK supports ARM64 Android phones and 64-bit x86 Android devices. The build uses `EXPO_PUBLIC_API_BASE_URL=https://mobile.onesa.eu/api`. Service availability is separate from installing the app.
+The **Android preview APK** workflow compiles the release variant with `-PonesaLabPreview=true`, which keeps the lab identity `onesa.mobile.preview` beside the store app `onesa.mobile`. JavaScript is bundled inside the package. The APK supports ARM64 Android phones and 64-bit x86 Android devices. The build uses `EXPO_PUBLIC_API_BASE_URL=https://mobile.onesa.eu/api`. Service availability is separate from installing the app.
 
 On changes to the packager or workflow, CI signs the release variant with a disposable certificate, verifies the APK, installs it on a stock Android emulator and exercises account and guest entry. The pull-request job retains the exact installed APK for one day as a qualification artifact. Its certificate is disposable and its signature cannot update the owner's distributed application. The private key is discarded. Select this artifact for clean internal qualification installs. Owner-signed distribution uses the separate publication workflow below.
 
@@ -24,7 +24,7 @@ Copy the verified asset URL from the workflow summary to the website configurati
 
 ## Apple distribution
 
-Both iPhone and iPad use the permanent store bundle ID `eu.onesa.mobile`, display name **Onesa Mobile** and scheme `OnesaMobilePreview`. Internal TestFlight and Google Play releases go through [the internal store pipeline](../../docs/MOBILE-INTERNAL-RELEASE.md). An Apple Developer Program team must own the App ID and App Store Connect record. On an enrolled Mac with the matching Apple Distribution identity and App Store provisioning profile, install the locked dependencies and pods, open the workspace, select the product team, and archive the Release scheme for a generic iOS device.
+Both iPhone and iPad use the permanent store bundle ID `onesa.mobile`, display name **Onesa Mobile** and scheme `OnesaMobilePreview`. Internal TestFlight and Google Play releases go through [the internal store pipeline](../../docs/MOBILE-INTERNAL-RELEASE.md). An Apple Developer Program team must own the App ID and App Store Connect record. On an enrolled Mac with the matching Apple Distribution identity and App Store provisioning profile, install the locked dependencies and pods, open the workspace, select the product team, and archive the Release scheme for a generic iOS device.
 
 In Xcode Organizer, validate and upload the device archive to App Store Connect. For an external beta, complete TestFlight review as required, enable the public invitation and confirm the link offers this app to an eligible iPhone or iPad. Enter that verified TestFlight URL in the iOS website record. A published App Store product URL may replace it. The simulator compile is independent of device signing and distribution.
 

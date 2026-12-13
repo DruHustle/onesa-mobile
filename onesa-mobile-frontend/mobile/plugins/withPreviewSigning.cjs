@@ -9,7 +9,21 @@ module.exports = function withPreviewSigning(config) {
       throw new Error('Onesa preview signing expects the Expo Groovy Android template.');
     }
     let contents = mod.modResults.contents;
-    if (contents.includes(marker)) return mod;
+    // Preserve the lab package on a clean prebuild as well as incremental runs.
+    if (!contents.includes("findProperty('onesaLabPreview')")) {
+      const storeId = /^        applicationId 'onesa\.mobile'$/m;
+      if (!storeId.test(contents) || contents.includes('applicationIdSuffix')) {
+        throw new Error('Review the Android store and preview package settings before regenerating.');
+      }
+      contents = contents.replace(storeId, `$&
+        if (findProperty('onesaLabPreview') == 'true') {
+            applicationIdSuffix '.preview'
+        }`);
+    }
+    if (contents.includes(marker)) {
+      mod.modResults.contents = contents;
+      return mod;
+    }
 
     const debugBlock = /    signingConfigs \{\s+debug \{\s+storeFile file\('debug\.keystore'\)\s+storePassword 'android'\s+keyAlias 'androiddebugkey'\s+keyPassword 'android'\s+\}\s+\}/;
     const releaseSigning = /(release \{\s+\/\/ Caution![\s\S]*?\/\/ see https:\/\/reactnative\.dev\/docs\/signed-apk-android\.\s+)signingConfig signingConfigs\.debug/;

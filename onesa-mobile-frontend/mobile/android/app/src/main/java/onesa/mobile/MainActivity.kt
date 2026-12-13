@@ -1,4 +1,4 @@
-package eu.onesa.mobile
+package onesa.mobile
 import expo.modules.splashscreen.SplashScreenManager
 
 import android.os.Build
