@@ -7,9 +7,9 @@ work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/onesa-mobile-foojay.XXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 repository="$work/repository"
 
-# The React Native included build requires this settings plugin even with a
-# preinstalled JDK. Seed just the locked plugin before invoking Gradle so a cold
-# build does not depend on Gradle's first request to the Plugin Portal succeeding.
+# The React Native included build requires settings and formatting plugins even
+# with a preinstalled JDK. Seed only the locked artifacts before invoking Gradle
+# so a cold build does not depend on the Plugin Portal's first response.
 download() {
   local artifact=$1 expected=$2 actual target
   target="$repository/$artifact"
@@ -32,6 +32,14 @@ download "$module.pom" 9bc48b49e422d9edabc396ac18d8b041dfc22212d7fae8e35667d285d
 download "$module.module" 6190cf0e42e664c11e1ac0a785699ab02b549cea34392c679f36d8a2c550fcb9
 download "$module.jar" 78b86a47dfdf7697c9bd15da78983fd80da7247d6e02fc106bdf07e0388b60a8
 
+ktfmt_marker=com.ncorti.ktfmt.gradle.gradle.plugin
+ktfmt_module=com/ncorti/ktfmt/gradle/plugin/0.22.0/plugin-0.22.0
+download "com/ncorti/ktfmt/gradle/$ktfmt_marker/0.22.0/$ktfmt_marker-0.22.0.pom" \
+  b92fbf8c899b8e401da76ef9c3a37417404f3818819c180e25ccd6a4e13d6d36
+download "$ktfmt_module.pom" f52a772ff45b6aec4d0149267239baf1ac170d256b97d31a646ce9e0c4a394ba
+download "$ktfmt_module.module" 8481dd3407fe26ca4aff310b43b45bcbaa7b1e55bb597bf5c33419ee9c3b30c3
+download "$ktfmt_module.jar" 547cbe949294cd15da68f860a13999abb78a9e9f15a3a3fca0a98b6a06c88279
+
 cat > "$work/foojay.gradle" <<'GRADLE'
 gradle.beforeSettings { settings ->
     // Leave the implicit plugin repositories of the app and other included builds intact.
@@ -39,12 +47,15 @@ gradle.beforeSettings { settings ->
         return
     }
     settings.pluginManagement.repositories.maven {
-        name = 'OnesaMobilePinnedFoojay'
+        name = 'OnesaMobilePinnedPlugins'
         url = new File(System.getenv('ONESA_MOBILE_FOOJAY_REPOSITORY')).toURI()
         content {
             includeVersion('org.gradle.toolchains.foojay-resolver-convention',
                 'org.gradle.toolchains.foojay-resolver-convention.gradle.plugin', '1.0.0')
             includeVersion('org.gradle.toolchains', 'foojay-resolver', '1.0.0')
+            includeVersion('com.ncorti.ktfmt.gradle',
+                'com.ncorti.ktfmt.gradle.gradle.plugin', '0.22.0')
+            includeVersion('com.ncorti.ktfmt.gradle', 'plugin', '0.22.0')
         }
     }
     // Limit the alternate Central endpoint to the React Native build's
@@ -56,6 +67,7 @@ gradle.beforeSettings { settings ->
             includeVersion('org.jetbrains.kotlin.jvm', 'org.jetbrains.kotlin.jvm.gradle.plugin', '2.2.0')
             includeVersion('org.jetbrains.kotlin', 'kotlin-gradle-plugin', '2.2.0')
             includeVersion('org.jetbrains.kotlin', 'kotlin-gradle-plugins-bom', '2.2.0')
+            includeVersion('org.jetbrains.kotlin', 'kotlin-stdlib', '2.1.10')
             includeVersion('org.jetbrains.kotlin', 'kotlin-stdlib', '2.3.0')
             includeVersion('io.github.java-diff-utils', 'java-diff-utils', '4.15')
         }
