@@ -30,6 +30,8 @@ class MobileIdentityTests(unittest.TestCase):
                          ["onesa.mobile", "onesa.mobile"])
         info = plistlib.loads((app / "ios" / config["scheme"] / "Info.plist").read_bytes())
         self.assertEqual(info["CFBundleIdentifier"], "$(PRODUCT_BUNDLE_IDENTIFIER)")
+        # React Native 0.88 adds this during pod install unless already present.
+        self.assertIs(info.get("RCTNewArchEnabled"), True)
         self.assertIn("onesamobile", info["CFBundleURLTypes"][0]["CFBundleURLSchemes"])
         workflows = release.ROOT / ".github/workflows"
         lab = (workflows / "android-preview-apk.yml").read_text()
